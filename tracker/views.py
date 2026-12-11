@@ -555,6 +555,31 @@ def respond_friend_request(request, friendship_id, action):
 
 @login_required
 @require_POST
+def remove_friend(request, user_id):
+    friendship = (
+        Friendship.objects.filter(
+            Q(from_user=request.user, to_user_id=user_id)
+            | Q(from_user_id=user_id, to_user=request.user),
+            accepted=True,
+        )
+        .select_related('from_user', 'to_user')
+        .first()
+    )
+
+    if friendship:
+        other = (
+            friendship.to_user
+            if friendship.from_user_id == request.user.id
+            else friendship.from_user
+        )
+        friendship.delete()
+        messages.info(request, f'{other.username} eliminado de tus amigos.')
+
+    return redirect('social')
+
+
+@login_required
+@require_POST
 def create_group(request):
     form = GroupCreateForm(request.POST)
     if form.is_valid():

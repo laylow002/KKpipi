@@ -2,7 +2,7 @@
     'use strict';
 
     // =========================================================
-    // 1. Sintetizador de sonidos (Carga, Poop, Pee, Combo, Logro)
+    // 1. Sintetizador de sonidos (Carga, Pedo fuerte, Pee, Gelatina, Combo, Logro)
     // =========================================================
     let audioCtx = null;
     let activeCharge = null;
@@ -23,16 +23,6 @@
             data[i] = Math.random() * 2 - 1;
         }
         return buf;
-    }
-
-    function makeDistortionCurve(amount = 28) {
-        const samples = 256;
-        const curve = new Float32Array(samples);
-        for (let i = 0; i < samples; i++) {
-            const x = (i * 2) / samples - 1;
-            curve[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
-        }
-        return curve;
     }
 
     function stopChargeSound(aborted = false) {
@@ -132,98 +122,110 @@
         activeCharge = { ctx, masterGain, oscs, mainOsc };
     }
 
+    // 💩 Poop: pedo fuerte y húmedo por tren de pulsos + plop al agua
     function playPoopSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
         const t = ctx.currentTime;
 
-        const fartOsc = ctx.createOscillator();
-        const fartSub = ctx.createOscillator();
-        const flutterLfo = ctx.createOscillator();
-        const flutterDepth = ctx.createGain();
+        const dur = 0.64;
+        const sr = ctx.sampleRate;
+        const len = Math.floor(sr * dur);
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
 
-        fartOsc.type = 'sawtooth';
-        fartOsc.frequency.setValueAtTime(108, t);
-        fartOsc.frequency.exponentialRampToValueAtTime(68, t + 0.16);
-        fartOsc.frequency.exponentialRampToValueAtTime(48, t + 0.34);
+        let phase = 0;
+        let cycleAmp = 1;
+        let noiseLp = 0;
 
-        fartSub.type = 'triangle';
-        fartSub.frequency.setValueAtTime(62, t);
-        fartSub.frequency.exponentialRampToValueAtTime(38, t + 0.34);
+        for (let i = 0; i < len; i++) {
+            const sec = i / sr;
+            const p = sec / dur;
 
-        flutterLfo.type = 'sine';
-        flutterLfo.frequency.setValueAtTime(29, t);
-        flutterLfo.frequency.linearRampToValueAtTime(19, t + 0.34);
-        flutterDepth.gain.setValueAtTime(26, t);
-        flutterLfo.connect(flutterDepth);
-        flutterDepth.connect(fartOsc.frequency);
+            // Frecuencia de aleteo: arranca explosiva y va frenando al final (PBRRRRRRT-pt!)
+            const flapFreq = 76 * Math.pow(0.32, p) + Math.sin(sec * 21) * 6;
+            phase += flapFreq / sr;
+            if (phase >= 1) {
+                phase -= 1;
+                cycleAmp = 0.72 + Math.random() * 0.52;
+            }
 
-        const fartFilter = ctx.createBiquadFilter();
-        fartFilter.type = 'lowpass';
-        fartFilter.frequency.setValueAtTime(460, t);
-        fartFilter.frequency.exponentialRampToValueAtTime(210, t + 0.34);
-        fartFilter.Q.value = 4.2;
+            // Pulso asimétrico tipo trombón / pedorreta
+            const pulse =
+                Math.exp(-5.2 * phase) * Math.sin(phase * Math.PI * 2.4) +
+                0.38 * Math.sin(phase * Math.PI * 2);
 
-        const shaper = ctx.createWaveShaper();
-        shaper.curve = makeDistortionCurve(24);
+            // Aire húmedo sincronizado a cada golpe
+            const white = Math.random() * 2 - 1;
+            noiseLp = noiseLp * 0.78 + white * 0.22;
+            const wetAir = noiseLp * 0.65 * Math.exp(-3.2 * phase);
 
-        const fartGain = ctx.createGain();
-        fartGain.gain.setValueAtTime(0.001, t);
-        fartGain.gain.linearRampToValueAtTime(0.38, t + 0.03);
-        fartGain.gain.setValueAtTime(0.32, t + 0.2);
-        fartGain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+            const attack = sec < 0.018 ? sec / 0.018 : 1;
+            const release = p > 0.72 ? Math.pow(1 - (p - 0.72) / 0.28, 1.35) : 1;
+            const sputter = p > 0.58 ? (Math.sin(sec * 52) > -0.15 ? 1 : 0.22) : 1;
 
-        fartOsc.connect(fartFilter);
-        fartSub.connect(fartFilter);
-        fartFilter.connect(shaper).connect(fartGain).connect(ctx.destination);
+            data[i] = Math.tanh((pulse * 3.1 * cycleAmp + wetAir) * attack * release * sputter);
+        }
 
-        fartOsc.start(t);
-        fartSub.start(t);
-        flutterLfo.start(t);
-        fartOsc.stop(t + 0.37);
-        fartSub.stop(t + 0.37);
-        flutterLfo.stop(t + 0.37);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
 
-        const puff = ctx.createBufferSource();
-        puff.buffer = createNoiseBuffer(ctx, 0.3);
-        const puffFilter = ctx.createBiquadFilter();
-        puffFilter.type = 'bandpass';
-        puffFilter.frequency.setValueAtTime(340, t);
-        puffFilter.Q.value = 1.6;
-        const puffGain = ctx.createGain();
-        puffGain.gain.setValueAtTime(0.16, t + 0.02);
-        puffGain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-        puff.connect(puffFilter).connect(puffGain).connect(ctx.destination);
-        puff.start(t + 0.01);
+        // Formantes resonantes (cuerpo grave + barrido húmedo)
+        const f1 = ctx.createBiquadFilter();
+        f1.type = 'peaking';
+        f1.frequency.setValueAtTime(220, t);
+        f1.frequency.exponentialRampToValueAtTime(135, t + dur);
+        f1.Q.value = 2.0;
+        f1.gain.value = 11;
 
-        const plopT = t + 0.3;
+        const f2 = ctx.createBiquadFilter();
+        f2.type = 'peaking';
+        f2.frequency.setValueAtTime(860, t);
+        f2.frequency.exponentialRampToValueAtTime(290, t + dur);
+        f2.Q.value = 2.8;
+        f2.gain.value = 8;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1850, t);
+        lp.frequency.exponentialRampToValueAtTime(680, t + dur);
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(0.9, t);
+
+        src.connect(f1).connect(f2).connect(lp).connect(masterGain).connect(ctx.destination);
+        src.start(t);
+
+        // Plop cayendo al agua justo al rematar el pedo
+        const plopT = t + 0.52;
         const plopOsc = ctx.createOscillator();
         const plopGain = ctx.createGain();
         plopOsc.type = 'sine';
-        plopOsc.frequency.setValueAtTime(165, plopT);
-        plopOsc.frequency.exponentialRampToValueAtTime(640, plopT + 0.11);
+        plopOsc.frequency.setValueAtTime(160, plopT);
+        plopOsc.frequency.exponentialRampToValueAtTime(620, plopT + 0.095);
         plopGain.gain.setValueAtTime(0.001, plopT);
-        plopGain.gain.linearRampToValueAtTime(0.42, plopT + 0.02);
-        plopGain.gain.exponentialRampToValueAtTime(0.001, plopT + 0.16);
+        plopGain.gain.linearRampToValueAtTime(0.45, plopT + 0.015);
+        plopGain.gain.exponentialRampToValueAtTime(0.001, plopT + 0.14);
         plopOsc.connect(plopGain).connect(ctx.destination);
         plopOsc.start(plopT);
-        plopOsc.stop(plopT + 0.17);
+        plopOsc.stop(plopT + 0.15);
 
         const splash = ctx.createBufferSource();
-        splash.buffer = createNoiseBuffer(ctx, 0.28);
+        splash.buffer = createNoiseBuffer(ctx, 0.22);
         const splashFilter = ctx.createBiquadFilter();
         splashFilter.type = 'bandpass';
-        splashFilter.frequency.setValueAtTime(1100, plopT + 0.02);
-        splashFilter.frequency.exponentialRampToValueAtTime(2200, plopT + 0.22);
-        splashFilter.Q.value = 1.3;
+        splashFilter.frequency.setValueAtTime(1250, plopT);
+        splashFilter.frequency.exponentialRampToValueAtTime(2300, plopT + 0.18);
+        splashFilter.Q.value = 1.4;
         const splashGain = ctx.createGain();
-        splashGain.gain.setValueAtTime(0.001, plopT + 0.01);
-        splashGain.gain.linearRampToValueAtTime(0.24, plopT + 0.04);
-        splashGain.gain.exponentialRampToValueAtTime(0.001, plopT + 0.29);
+        splashGain.gain.setValueAtTime(0.001, plopT);
+        splashGain.gain.linearRampToValueAtTime(0.24, plopT + 0.025);
+        splashGain.gain.exponentialRampToValueAtTime(0.001, plopT + 0.22);
         splash.connect(splashFilter).connect(splashGain).connect(ctx.destination);
-        splash.start(plopT + 0.01);
+        splash.start(plopT);
     }
 
+    // 💧 Pee: chorro de agua continuo + burbujeo líquido
     function playPeeSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -282,6 +284,79 @@
         });
     }
 
+    // 🍮 Gelatina elástica al pulsar los bloques en Social (boioioing / squish)
+    function playJellySound(isPee = false) {
+        const ctx = unlockAudio();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const dur = 0.36;
+        const pitchVar = 0.92 + Math.random() * 0.18;
+
+        const baseFreq = (isPee ? 320 : 215) * pitchVar;
+        const peakFreq = (isPee ? 540 : 375) * pitchVar;
+        const settleFreq = (isPee ? 380 : 255) * pitchVar;
+
+        // Oscilador principal blando con vibración de gelatina
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(peakFreq, t + 0.065);
+        osc.frequency.exponentialRampToValueAtTime(settleFreq, t + dur);
+
+        // LFO que hace el "woob-woob-woob" elástico amortiguándose
+        const lfo = ctx.createOscillator();
+        const lfoDepth = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(isPee ? 24 : 18, t);
+        lfoDepth.gain.setValueAtTime(isPee ? 68 : 48, t);
+        lfoDepth.gain.exponentialRampToValueAtTime(4, t + dur);
+        lfo.connect(lfoDepth).connect(osc.frequency);
+
+        // Armónico suave para dar cuerpo gelatinoso
+        const overtone = ctx.createOscillator();
+        const overGain = ctx.createGain();
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(baseFreq * 1.5, t);
+        overtone.frequency.exponentialRampToValueAtTime(peakFreq * 1.35, t + 0.07);
+        overtone.frequency.exponentialRampToValueAtTime(settleFreq * 1.25, t + dur);
+        overGain.gain.setValueAtTime(0.09, t);
+        overGain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+
+        const mainGain = ctx.createGain();
+        mainGain.gain.setValueAtTime(0.001, t);
+        mainGain.gain.linearRampToValueAtTime(0.32, t + 0.015);
+        mainGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+        const lpf = ctx.createBiquadFilter();
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(isPee ? 1900 : 1200, t);
+
+        osc.connect(mainGain).connect(lpf).connect(ctx.destination);
+        overtone.connect(overGain).connect(lpf);
+
+        // Pequeño "squish" húmedo al apretar
+        const squish = ctx.createBufferSource();
+        squish.buffer = createNoiseBuffer(ctx, 0.075);
+        const sqFilter = ctx.createBiquadFilter();
+        sqFilter.type = 'bandpass';
+        sqFilter.frequency.setValueAtTime(isPee ? 1600 : 920, t);
+        sqFilter.frequency.exponentialRampToValueAtTime(isPee ? 2600 : 1500, t + 0.07);
+        sqFilter.Q.value = 3.2;
+        const sqGain = ctx.createGain();
+        sqGain.gain.setValueAtTime(0.14, t);
+        sqGain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+        squish.connect(sqFilter).connect(sqGain).connect(ctx.destination);
+
+        osc.start(t);
+        lfo.start(t);
+        overtone.start(t);
+        squish.start(t);
+
+        osc.stop(t + dur + 0.02);
+        lfo.stop(t + dur + 0.02);
+        overtone.stop(t + 0.24);
+    }
+
     function playComboSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -293,20 +368,20 @@
         splash.buffer = createNoiseBuffer(ctx, 0.5);
         const sFilter = ctx.createBiquadFilter();
         sFilter.type = 'bandpass';
-        sFilter.frequency.setValueAtTime(1900, t + 0.15);
+        sFilter.frequency.setValueAtTime(1900, t + 0.2);
         sFilter.Q.value = 2.1;
         const sGain = ctx.createGain();
-        sGain.gain.setValueAtTime(0.001, t + 0.15);
-        sGain.gain.linearRampToValueAtTime(0.22, t + 0.22);
-        sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+        sGain.gain.setValueAtTime(0.001, t + 0.2);
+        sGain.gain.linearRampToValueAtTime(0.24, t + 0.26);
+        sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
         splash.connect(sFilter).connect(sGain).connect(ctx.destination);
-        splash.start(t + 0.15);
+        splash.start(t + 0.2);
 
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
             const osc = ctx.createOscillator();
             const g = ctx.createGain();
-            const start = t + 0.28 + idx * 0.08;
+            const start = t + 0.36 + idx * 0.08;
             const dur = idx === notes.length - 1 ? 0.45 : 0.14;
             osc.type = 'square';
             osc.frequency.setValueAtTime(freq, start);
@@ -315,7 +390,7 @@
             lpf.type = 'lowpass';
             lpf.frequency.value = 3400;
 
-            g.gain.setValueAtTime(0.15, start);
+            g.gain.setValueAtTime(0.16, start);
             g.gain.exponentialRampToValueAtTime(0.001, start + dur);
             osc.connect(lpf).connect(g).connect(ctx.destination);
             osc.start(start);
@@ -740,7 +815,7 @@
     }
 
     // =========================================================
-    // 5. Pantalla Principal: Mantener 2s, Gráfica % y Logros
+    // 5. Pantalla Principal: Mantener 2s, Gráfica 100% por hora y Logros
     // =========================================================
     const dashboardRoot = document.getElementById('dashboardRoot');
     if (dashboardRoot) {
@@ -796,45 +871,37 @@
             const peeCounts = metricsStore.pee?.hourly_counts || Array(24).fill(0);
             const p = Number(poopCounts[hour] || 0);
             const w = Number(peeCounts[hour] || 0);
+            const hourTotal = p + w;
+
+            const pPctInt = hourTotal > 0 ? Math.round((p / hourTotal) * 100) : 0;
+            const wPctInt = hourTotal > 0 ? 100 - pPctInt : 0;
 
             if (mode === 'poop') {
-                const total = Number(metricsStore.poop?.total || 0);
-                const pct = total > 0 ? Math.round((p / total) * 100) : 0;
                 hoverLabel.innerHTML = `
                     <span class="hl-hour">${hh}:00 – ${hh}:59</span>
-                    <span class="hl-poop">💩 ${p}</span>
-                    <span class="hl-pct">(${pct}%)</span>
+                    <span class="hl-poop">💩 ${p} <span class="hl-pct">(${pPctInt}%)</span></span>
                 `;
             } else if (mode === 'pee') {
-                const total = Number(metricsStore.pee?.total || 0);
-                const pct = total > 0 ? Math.round((w / total) * 100) : 0;
                 hoverLabel.innerHTML = `
                     <span class="hl-hour">${hh}:00 – ${hh}:59</span>
-                    <span class="hl-pee">💧 ${w}</span>
-                    <span class="hl-pct">(${pct}%)</span>
+                    <span class="hl-pee">💧 ${w} <span class="hl-pct">(${wPctInt}%)</span></span>
                 `;
             } else {
-                const total = Number(metricsStore.all?.total || 0);
-                const pct = total > 0 ? Math.round(((p + w) / total) * 100) : 0;
                 hoverLabel.innerHTML = `
                     <span class="hl-hour">${hh}:00 – ${hh}:59</span>
-                    <span class="hl-poop">💩 ${p}</span>
-                    <span class="hl-pee">💧 ${w}</span>
-                    <span class="hl-pct">(${pct}%)</span>
+                    <span class="hl-poop">💩 ${p} <span class="hl-pct">(${pPctInt}%)</span></span>
+                    <span class="hl-pee">💧 ${w} <span class="hl-pct">(${wPctInt}%)</span></span>
                 `;
             }
         }
 
-        // Gráfica 24h en escala 0-100% con porciones de Poop (color caca) y Pee (color agua)
+        // Gráfica 24h: barra llena al 100% con el reparto Poop vs Pee de ESA misma hora
         function renderHourlyChart(mode) {
             const container = document.getElementById('hourlyChart');
             if (!container) return;
 
             const poopCounts = metricsStore.poop?.hourly_counts || Array(24).fill(0);
             const peeCounts = metricsStore.pee?.hourly_counts || Array(24).fill(0);
-            const allTotal = Number(metricsStore.all?.total || 0);
-            const poopTotal = Number(metricsStore.poop?.total || 0);
-            const peeTotal = Number(metricsStore.pee?.total || 0);
 
             if (selectedHour === null) {
                 const peak = metricsStore[mode]?.peak_hour;
@@ -846,12 +913,14 @@
             for (let hour = 0; hour < 24; hour++) {
                 const p = Number(poopCounts[hour] || 0);
                 const w = Number(peeCounts[hour] || 0);
+                const hourTotal = p + w;
                 const hh = String(hour).padStart(2, '0');
+
+                const pPct = hourTotal > 0 ? (p / hourTotal) * 100 : 0;
+                const wPct = hourTotal > 0 ? (w / hourTotal) * 100 : 0;
 
                 let segsHtml = '';
                 if (mode === 'all') {
-                    const pPct = allTotal > 0 ? (p / allTotal) * 100 : 0;
-                    const wPct = allTotal > 0 ? (w / allTotal) * 100 : 0;
                     if (p > 0) {
                         segsHtml += `<div class="hour-seg hour-seg-poop ${w === 0 ? 'is-top' : ''}" style="height: ${pPct.toFixed(2)}%"></div>`;
                     }
@@ -859,12 +928,10 @@
                         segsHtml += `<div class="hour-seg hour-seg-pee ${p === 0 ? 'is-only' : ''}" style="height: ${wPct.toFixed(2)}%"></div>`;
                     }
                 } else if (mode === 'poop') {
-                    const pPct = poopTotal > 0 ? (p / poopTotal) * 100 : 0;
                     if (p > 0) {
                         segsHtml += `<div class="hour-seg hour-seg-poop is-top" style="height: ${pPct.toFixed(2)}%"></div>`;
                     }
                 } else {
-                    const wPct = peeTotal > 0 ? (w / peeTotal) * 100 : 0;
                     if (w > 0) {
                         segsHtml += `<div class="hour-seg hour-seg-pee is-only" style="height: ${wPct.toFixed(2)}%"></div>`;
                     }
@@ -977,7 +1044,7 @@
 
                 if (data.new_achievements && data.new_achievements.length) {
                     const counterEl = document.getElementById('unlockedCounter');
-                    const achDelay = data.combo ? 950 : 620;
+                    const achDelay = data.combo ? 1050 : 720;
                     setTimeout(() => playAchievementSound(), achDelay);
 
                     data.new_achievements.forEach((ach) => {
@@ -1107,7 +1174,7 @@
     }
 
     // =========================================================
-    // 6. Pantalla Social: Bloques 3D redondeados orgánicos
+    // 6. Pantalla Social: Bloques 3D redondeados con sonido gelatina
     // =========================================================
     const socialRoot = document.getElementById('socialRoot');
     if (socialRoot) {
@@ -1140,7 +1207,6 @@
                         <path d="${CUBE_SILHOUETTE}"/>
                     </clipPath>
 
-                    <!-- Gradientes de luz 3D para Poop (marrón orgánico húmedo) -->
                     <linearGradient id="poopTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stop-color="#9e5928"/>
                         <stop offset="55%" stop-color="#7c3e16"/>
@@ -1157,7 +1223,6 @@
                         <stop offset="100%" stop-color="#270e02"/>
                     </linearGradient>
 
-                    <!-- Textura orgánica grumosa y brillante de caca -->
                     <pattern id="poopTex" width="32" height="32" patternUnits="userSpaceOnUse">
                         <ellipse cx="7" cy="8" rx="6.5" ry="4.5" transform="rotate(-18 7 8)" fill="#421c07" opacity="0.55"/>
                         <ellipse cx="22" cy="7" rx="7" ry="4.2" transform="rotate(14 22 7)" fill="#9e5624" opacity="0.45"/>
@@ -1165,7 +1230,6 @@
                         <ellipse cx="28" cy="21" rx="6" ry="4.5" transform="rotate(20 28 21)" fill="#8c481c" opacity="0.45"/>
                         <ellipse cx="6" cy="25" rx="6.2" ry="4" transform="rotate(12 6 25)" fill="#a85e2a" opacity="0.42"/>
                         <ellipse cx="19" cy="28" rx="5.5" ry="3.6" transform="rotate(-22 19 28)" fill="#2e1103" opacity="0.52"/>
-                        <!-- Pequeños grumos + brillos húmedos -->
                         <circle cx="11" cy="11" r="2.2" fill="#54250a" opacity="0.6"/>
                         <circle cx="25" cy="14" r="2.6" fill="#3a1705" opacity="0.55"/>
                         <circle cx="13" cy="24" r="2.1" fill="#7c3d15" opacity="0.55"/>
@@ -1176,7 +1240,6 @@
                         <ellipse cx="5.5" cy="23.5" rx="2.0" ry="0.85" transform="rotate(10 5.5 23.5)" fill="#fff3e2" opacity="0.42"/>
                     </pattern>
 
-                    <!-- Gradientes de luz 3D para Pee (líquido brillante amarillo dorado) -->
                     <linearGradient id="peeTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stop-color="#fff9a8"/>
                         <stop offset="55%" stop-color="#f7df2c"/>
@@ -1193,7 +1256,6 @@
                         <stop offset="100%" stop-color="#876600"/>
                     </linearGradient>
 
-                    <!-- Textura líquida brillante con burbujitas para Pee -->
                     <pattern id="peeTex" width="38" height="38" patternUnits="userSpaceOnUse">
                         <ellipse cx="10" cy="10" rx="8" ry="4.5" transform="rotate(-18 10 10)" fill="#fffde0" opacity="0.32"/>
                         <ellipse cx="28" cy="26" rx="9" ry="5" transform="rotate(15 28 26)" fill="#b88f00" opacity="0.22"/>
@@ -1205,7 +1267,6 @@
                         <circle cx="33" cy="31" r="1.5" fill="#ffffff" opacity="0.4"/>
                     </pattern>
 
-                    <!-- Brillos de aristas redondeadas -->
                     <linearGradient id="bevelTop" x1="0%" y1="0%" x2="100%" y2="0%">
                         <stop offset="0%" stop-color="#ffffff" stop-opacity="0.05"/>
                         <stop offset="50%" stop-color="#ffffff" stop-opacity="0.45"/>
@@ -1244,9 +1305,10 @@
             }
         }
 
-        function squishBlock(blockWrap, stackBlocks, clickedIndex) {
-            if (!window.gsap) return;
+        function squishBlock(blockWrap, stackBlocks, clickedIndex, isPee) {
+            playJellySound(isPee);
             if (navigator.vibrate) navigator.vibrate(12);
+            if (!window.gsap) return;
 
             gsap.fromTo(
                 blockWrap,
@@ -1348,7 +1410,7 @@
                         wrap.title = `${col.username} · ${blk.time}`;
                         wrap.innerHTML = buildSquishyBlockHtml(isPee, blk.time);
 
-                        wrap.addEventListener('click', () => squishBlock(wrap, blockWraps, blkIdx));
+                        wrap.addEventListener('click', () => squishBlock(wrap, blockWraps, blkIdx, isPee));
                         if (window.matchMedia('(hover: hover)').matches) {
                             wrap.addEventListener('mouseenter', () => {
                                 if (window.gsap) {

@@ -18,6 +18,7 @@ urlpatterns = [
 
     # Amigos
     path('amigos/enviar/', views.send_friend_request, name='send_friend_request'),
+    path('amigos/eliminar/<int:user_id>/', views.remove_friend, name='remove_friend'),
     path('amigos/<int:friendship_id>/<str:action>/', views.respond_friend_request, name='respond_friend_request'),
 
     # Grupos

@@ -34,7 +34,7 @@
         </div>
     </section>
 
-    <!-- Escenario principal de cubos 3D -->
+    <!-- Escenario principal de bloques 3D -->
     <section class="bento-card slime-stage-card spotlight-card">
         <div class="slime-controls">
             <div class="slime-title-row">
@@ -137,7 +137,13 @@
                         {% endif %}
                         <span>{{ friend.username }}</span>
                     </a>
-                    <a href="{% url 'perfil_usuario' friend.username %}" class="btn-ghost btn-xs">Ver perfil</a>
+                    <div class="row-actions">
+                        <a href="{% url 'perfil_usuario' friend.username %}" class="btn-ghost btn-xs">Ver perfil</a>
+                        <form action="{% url 'remove_friend' friend.id %}" method="post" onsubmit="return confirm('¿Eliminar a {{ friend.username }} de tus amigos?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-danger-ghost btn-xs" title="Eliminar amigo">Eliminar</button>
+                        </form>
+                    </div>
                 </li>
                 {% empty %}
                 <li class="empty-note">Aún no tienes amigos añadidos.</li>
