@@ -1,0 +1,205 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}{{ viewed_user.username }} · KKππ{% endblock %}
+
+{% block content %}
+<section class="profile-layout">
+    <!-- Cabecera pública del perfil -->
+    <article class="bento-card profile-public-hero spotlight-card">
+        <div class="profile-public-left">
+            <div class="avatar-ring avatar-ring-lg">
+                {% if viewed_profile.avatar %}
+                    <img src="{{ viewed_profile.avatar.url }}" alt="{{ viewed_user.username }}" class="avatar-img" id="profileHeroAvatar">
+                {% else %}
+                    <div class="avatar-fallback" id="profileHeroFallback">{{ viewed_user.username|slice:":1"|upper }}</div>
+                {% endif %}
+            </div>
+
+            <div class="profile-hero-info">
+                <h1 class="profile-username">{{ viewed_user.username }}</h1>
+                <div class="profile-chips">
+                    <span class="chip mono">{{ metrics_all.days_active }} días activo</span>
+                    <span class="chip mono">{{ unlocked_total }} / {{ achievements_total }} logros</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rachas Poop y Pee con fuego animado -->
+        <div class="streak-pair profile-streaks">
+            <div class="streak-pill {% if metrics_poop.streak > 0 %}is-lit{% endif %}">
+                <span class="streak-emoji" aria-hidden="true">💩</span>
+                <div class="flame-badge" title="Poop Streak">
+                    <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
+                        <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
+                        <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
+                        <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
+                    </svg>
+                    <span class="flame-num mono">{{ metrics_poop.streak }}</span>
+                </div>
+            </div>
+
+            <div class="streak-pill {% if metrics_pee.streak > 0 %}is-lit{% endif %}">
+                <span class="streak-emoji" aria-hidden="true">💧</span>
+                <div class="flame-badge" title="Pee Streak">
+                    <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
+                        <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
+                        <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
+                        <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
+                    </svg>
+                    <span class="flame-num mono">{{ metrics_pee.streak }}</span>
+                </div>
+            </div>
+        </div>
+    </article>
+
+    <!-- Media diaria y Hora punta de Poop y Pee -->
+    <section class="profile-stats-grid">
+        <article class="bento-card stat-showcase-card spotlight-card">
+            <div class="stat-showcase-head">
+                <span class="stat-showcase-emoji">💩</span>
+                <h2>Poop</h2>
+            </div>
+            <div class="stat-showcase-metrics">
+                <div class="mini-stat-box">
+                    <span class="metric-label">Media diaria</span>
+                    <strong class="mono accent-text">{{ metrics_poop.daily_avg }}</strong>
+                </div>
+                <div class="mini-stat-box">
+                    <span class="metric-label">Hora punta</span>
+                    <strong class="mono">{% if metrics_poop.peak_hour is not None %}{{ metrics_poop.peak_hour|stringformat:"02d" }}:00{% else %}—{% endif %}</strong>
+                </div>
+                <div class="mini-stat-box">
+                    <span class="metric-label">Total</span>
+                    <strong class="mono">{{ metrics_poop.total }}</strong>
+                </div>
+            </div>
+        </article>
+
+        <article class="bento-card stat-showcase-card spotlight-card">
+            <div class="stat-showcase-head">
+                <span class="stat-showcase-emoji">💧</span>
+                <h2>Pee</h2>
+            </div>
+            <div class="stat-showcase-metrics">
+                <div class="mini-stat-box">
+                    <span class="metric-label">Media diaria</span>
+                    <strong class="mono accent-text">{{ metrics_pee.daily_avg }}</strong>
+                </div>
+                <div class="mini-stat-box">
+                    <span class="metric-label">Hora punta</span>
+                    <strong class="mono">{% if metrics_pee.peak_hour is not None %}{{ metrics_pee.peak_hour|stringformat:"02d" }}:00{% else %}—{% endif %}</strong>
+                </div>
+                <div class="mini-stat-box">
+                    <span class="metric-label">Total</span>
+                    <strong class="mono">{{ metrics_pee.total }}</strong>
+                </div>
+            </div>
+        </article>
+    </section>
+
+    <!-- Mayor logro conseguido de cada apartado -->
+    <section class="bento-card top-achievements-card spotlight-card">
+        <div class="card-head">
+            <h2>Mejores logros</h2>
+        </div>
+
+        <div class="top-ach-grid">
+            {% for item in top_achievements %}
+            <div class="top-ach-box {% if item.achievement %}unlocked{% else %}locked{% endif %}">
+                <div class="top-ach-cat">
+                    <span>{{ item.emoji }}</span>
+                    <strong>{{ item.category }}</strong>
+                </div>
+
+                {% if item.achievement %}
+                <div class="top-ach-body">
+                    <div class="ach-badge">
+                        {% if item.icon_url %}
+                            <img src="{{ item.icon_url }}" alt="{{ item.achievement.title }}">
+                        {% else %}
+                            <span class="ach-badge-num mono">{{ item.achievement.threshold }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="ach-info">
+                        <strong>{{ item.achievement.title }}</strong>
+                        <small>{{ item.achievement.description }}</small>
+                    </div>
+                </div>
+                {% else %}
+                <div class="top-ach-empty">Sin desbloquear</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Edición privada a ancho completo (mismo tamaño que Mejores logros) -->
+    {% if is_own_profile %}
+    <article class="bento-card spotlight-card">
+        <div class="card-head">
+            <h2>Editar cuenta</h2>
+        </div>
+
+        <form action="{% url 'update_profile' %}" method="post" enctype="multipart/form-data" class="wide-form wide-form-account">
+            {% csrf_token %}
+
+            <div class="field">
+                <label for="{{ account_form.username.id_for_label }}">Nombre de usuario</label>
+                {{ account_form.username }}
+            </div>
+
+            <div class="field">
+                <label>Foto de perfil</label>
+                <div class="avatar-upload-row">
+                    <label for="{{ account_form.avatar.id_for_label }}" class="btn-ghost upload-trigger">
+                        Cambiar foto
+                    </label>
+                    <span class="upload-status muted-text hidden" id="profileAvatarStatus">Lista para guardar</span>
+                    {{ account_form.avatar }}
+                </div>
+            </div>
+
+            <div class="wide-form-submit">
+                <button type="submit" class="btn-primary btn-full">Guardar cambios</button>
+            </div>
+        </form>
+    </article>
+
+    <article class="bento-card spotlight-card">
+        <div class="card-head">
+            <h2>Cambiar contraseña</h2>
+        </div>
+
+        <form action="{% url 'change_password' %}" method="post" class="wide-form wide-form-password">
+            {% csrf_token %}
+
+            <div class="field">
+                <label for="{{ password_form.old_password.id_for_label }}">{{ password_form.old_password.label }}</label>
+                {{ password_form.old_password }}
+            </div>
+
+            <div class="field">
+                <label for="{{ password_form.new_password1.id_for_label }}">{{ password_form.new_password1.label }}</label>
+                {{ password_form.new_password1 }}
+            </div>
+
+            <div class="field">
+                <label for="{{ password_form.new_password2.id_for_label }}">{{ password_form.new_password2.label }}</label>
+                {{ password_form.new_password2 }}
+            </div>
+
+            <div class="wide-form-submit">
+                <button type="submit" class="btn-primary btn-full">Actualizar contraseña</button>
+            </div>
+        </form>
+
+        <div class="profile-logout-zone">
+            <form action="{% url 'logout' %}" method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn-danger-ghost btn-full">Cerrar sesión</button>
+            </form>
+        </div>
+    </article>
+    {% endif %}
+</section>
+{% endblock %}

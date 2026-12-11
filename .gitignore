@@ -1,0 +1,12 @@
+# Entorno virtual y variables secretas
+env/
+.env
+
+# Base de datos y media local
+db.sqlite3
+media/
+
+# Caché de Python y VS Code
+__pycache__/
+*.pyc
+.vscode/

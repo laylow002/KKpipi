@@ -1,0 +1,201 @@
+import random
+import secrets
+import string
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+
+
+DEFAULT_COLORS = [
+    '#FFAE00',
+    '#8B3DFF',
+    '#10B981',
+    '#EF4444',
+    '#3B82F6',
+    '#EC4899',
+    '#06B6D4',
+    '#F97316',
+]
+
+
+def generate_default_color():
+    return random.choice(DEFAULT_COLORS)
+
+
+def generate_group_code():
+    alphabet = string.ascii_uppercase + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(6))
+
+
+class Profile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='profile',
+    )
+    avatar = models.ImageField(
+        upload_to='avatars/',
+        blank=True,
+        null=True,
+    )
+    color_hex = models.CharField(
+        max_length=7,
+        default=generate_default_color,
+        help_text='Color interno para la leyenda de gráficas',
+    )
+
+    def __str__(self):
+        return f'Perfil de {self.user.username}'
+
+
+class Friendship(models.Model):
+    from_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='friendships_sent',
+    )
+    to_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='friendships_received',
+    )
+    accepted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['from_user', 'to_user'],
+                name='unique_friendship_pair',
+            )
+        ]
+
+    def clean(self):
+        if self.from_user_id == self.to_user_id:
+            raise ValidationError('No puedes añadirte a ti mismo como amigo.')
+
+    def __str__(self):
+        estado = 'Aceptada' if self.accepted else 'Pendiente'
+        return f'{self.from_user.username} -> {self.to_user.username} ({estado})'
+
+
+class Group(models.Model):
+    name = models.CharField(max_length=80)
+    code = models.CharField(
+        max_length=10,
+        unique=True,
+        default=generate_group_code,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='created_groups',
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name='tracker_groups',
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.name} ({self.code})'
+
+
+class Log(models.Model):
+    class LogType(models.TextChoices):
+        POOP = 'poop', 'Poop'
+        PEE = 'pee', 'Pee'
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='logs',
+    )
+    log_type = models.CharField(
+        max_length=10,
+        choices=LogType.choices,
+        db_index=True,
+    )
+    created_at = models.DateTimeField(
+        default=timezone.now,
+        db_index=True,
+    )
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        local_dt = timezone.localtime(self.created_at)
+        return f'{self.user.username} - {self.get_log_type_display()} ({local_dt:%d/%m/%Y %H:%M})'
+
+
+class Achievement(models.Model):
+    class RuleType(models.TextChoices):
+        COUNT = 'count', 'Total'
+        SAME_HOUR_STREAK = 'same_hour_streak', 'Racha por franja (6h)'
+
+    class TimeSlot(models.IntegerChoices):
+        NIGHT = 0, '00:00 – 06:00'
+        MORNING = 1, '06:00 – 12:00'
+        AFTERNOON = 2, '12:00 – 18:00'
+        EVENING = 3, '18:00 – 24:00'
+
+    code = models.SlugField(max_length=64, unique=True)
+    title = models.CharField(max_length=120)
+    description = models.CharField(max_length=255)
+    log_type = models.CharField(
+        max_length=10,
+        choices=Log.LogType.choices,
+    )
+    rule_type = models.CharField(
+        max_length=24,
+        choices=RuleType.choices,
+    )
+    time_slot = models.PositiveSmallIntegerField(
+        choices=TimeSlot.choices,
+        blank=True,
+        null=True,
+        help_text='Franja de 6h para logros in a row',
+    )
+    threshold = models.PositiveIntegerField()
+    icon = models.ImageField(
+        upload_to='badges/',
+        blank=True,
+        null=True,
+        help_text='Sube aquí la insignia personalizada de este logro',
+    )
+
+    class Meta:
+        ordering = ['log_type', 'rule_type', 'time_slot', 'threshold']
+
+    def __str__(self):
+        return self.title
+
+
+class UserAchievement(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='unlocked_achievements',
+    )
+    achievement = models.ForeignKey(
+        Achievement,
+        on_delete=models.CASCADE,
+        related_name='unlocked_by',
+    )
+    unlocked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-unlocked_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'achievement'],
+                name='unique_user_achievement',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.user.username} - {self.achievement.title}'

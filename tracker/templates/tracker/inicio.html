@@ -1,0 +1,193 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Panel · KKππ{% endblock %}
+
+{% block content %}
+<div id="dashboardRoot" data-csrf="{{ csrf_token }}" data-log-url="{% url 'create_log_api' %}">
+    <script id="metricsData" type="application/json">{{ metrics_json|safe }}</script>
+
+    <!-- Fila superior: Izquierda botones mantener 2s | Derecha rachas con fuego -->
+    <section class="hero-top-grid">
+        <div class="quick-log-bar">
+            <button type="button" class="quick-log-btn quick-log-poop spotlight-card" data-hold-log="poop" aria-label="Mantén 2 segundos para registrar Poop">
+                <span class="hold-fill" aria-hidden="true"></span>
+                <span class="hold-ring" aria-hidden="true"></span>
+                <span class="quick-log-emoji" aria-hidden="true">💩</span>
+            </button>
+
+            <button type="button" class="quick-log-btn quick-log-pee spotlight-card" data-hold-log="pee" aria-label="Mantén 2 segundos para registrar Pee">
+                <span class="hold-fill" aria-hidden="true"></span>
+                <span class="hold-ring" aria-hidden="true"></span>
+                <span class="quick-log-emoji" aria-hidden="true">💧</span>
+            </button>
+        </div>
+
+        <article class="bento-card streaks-card spotlight-card">
+            <div class="streak-pair">
+                <div class="streak-pill {% if metrics_poop.streak > 0 %}is-lit{% endif %}" id="poopStreakPill">
+                    <span class="streak-emoji" aria-hidden="true">💩</span>
+                    <div class="flame-badge" title="Poop Streak">
+                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
+                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
+                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
+                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
+                        </svg>
+                        <span class="flame-num mono" id="poopStreakNum">{{ metrics_poop.streak }}</span>
+                    </div>
+                </div>
+
+                <div class="streak-pill {% if metrics_pee.streak > 0 %}is-lit{% endif %}" id="peeStreakPill">
+                    <span class="streak-emoji" aria-hidden="true">💧</span>
+                    <div class="flame-badge" title="Pee Streak">
+                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
+                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
+                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
+                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
+                        </svg>
+                        <span class="flame-num mono" id="peeStreakNum">{{ metrics_pee.streak }}</span>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </section>
+
+    <!-- Filtro de métricas -->
+    <section class="section-bar">
+        <h2>Métricas</h2>
+
+        <div class="segmented-control metric-seg" id="metricFilter">
+            <button type="button" class="seg-btn active" data-metric-mode="all">Todo</button>
+            <button type="button" class="seg-btn" data-metric-mode="poop">Poop</button>
+            <button type="button" class="seg-btn" data-metric-mode="pee">Pee</button>
+        </div>
+    </section>
+
+    <!-- Bento Grid de métricas -->
+    <section class="bento-metrics">
+        <article class="bento-card metric-card spotlight-card">
+            <span class="metric-label">Hoy</span>
+            <div class="metric-value mono" data-metric-key="today">{{ metrics_all.today }}</div>
+        </article>
+
+        <article class="bento-card metric-card spotlight-card">
+            <span class="metric-label">Semana</span>
+            <div class="metric-value mono" data-metric-key="week">{{ metrics_all.week }}</div>
+        </article>
+
+        <article class="bento-card metric-card spotlight-card">
+            <span class="metric-label">Mes</span>
+            <div class="metric-value mono" data-metric-key="month">{{ metrics_all.month }}</div>
+        </article>
+
+        <article class="bento-card metric-card spotlight-card">
+            <span class="metric-label">Año</span>
+            <div class="metric-value mono" data-metric-key="year">{{ metrics_all.year }}</div>
+        </article>
+
+        <article class="bento-card metric-card metric-card-featured spotlight-card">
+            <span class="metric-label">Media diaria</span>
+            <div class="metric-value mono accent-text" data-metric-key="daily_avg">{{ metrics_all.daily_avg }}</div>
+            <div class="metric-footer">
+                <span>Total: <strong class="mono" data-metric-key="total">{{ metrics_all.total }}</strong></span>
+                <span>Hora punta: <strong class="mono" id="peakHourValue">{% if metrics_all.peak_hour is not None %}{{ metrics_all.peak_hour|stringformat:"02d" }}:00{% else %}—{% endif %}</strong></span>
+            </div>
+        </article>
+
+        <!-- Gráfica 24 horas -->
+        <article class="bento-card hourly-card spotlight-card">
+            <div class="card-head">
+                <h3>Horarios</h3>
+                <span class="mono muted-text" id="hourlyHoverLabel">24h</span>
+            </div>
+            <div class="hourly-chart" id="hourlyChart"></div>
+        </article>
+
+        <!-- Registros de hoy -->
+        <article class="bento-card recent-card spotlight-card">
+            <div class="card-head">
+                <h3>Hoy</h3>
+            </div>
+            <ul class="recent-list" id="recentLogsList">
+                {% for log in recent_logs %}
+                <li class="recent-item" data-log-id="{{ log.id }}">
+                    <span class="recent-pill recent-{{ log.log_type }}">
+                        {% if log.log_type == 'poop' %}💩 Poop{% else %}💧 Pee{% endif %}
+                    </span>
+                    <span class="mono recent-time">{{ log.created_at|date:"H:i" }}</span>
+                    <button type="button" class="delete-log-btn" data-delete-url="{% url 'delete_log_api' log.id %}" title="Eliminar registro">×</button>
+                </li>
+                {% empty %}
+                <li class="empty-note" id="emptyRecentNote">Sin registros hoy.</li>
+                {% endfor %}
+            </ul>
+        </article>
+    </section>
+
+    <!-- Sección de logros -->
+    <section class="bento-card achievements-section spotlight-card">
+        <div class="achievements-head">
+            <h2>Logros (<span class="mono" id="unlockedCounter">{{ unlocked_total }}</span> / <span class="mono">{{ achievements_total }}</span>)</h2>
+
+            <div class="segmented-control ach-tabs-control" id="achievementTabs">
+                <button type="button" class="seg-btn active" data-ach-tab="poop_count">Poop</button>
+                <button type="button" class="seg-btn" data-ach-tab="pee_count">Pee</button>
+                <button type="button" class="seg-btn" data-ach-tab="poop_streak">Poop in a row</button>
+                <button type="button" class="seg-btn" data-ach-tab="pee_streak">Pee in a row</button>
+            </div>
+        </div>
+
+        <!-- Paneles Poop / Pee (4x5 de arriba a abajo) -->
+        {% for group_key, items in count_panels.items %}
+        <div class="ach-panel-wrap {% if group_key != 'poop_count' %}hidden{% endif %}" data-ach-panel="{{ group_key }}">
+            <div class="achievements-grid-5x4">
+                {% for ach in items %}
+                <div class="ach-card {% if ach.unlocked %}unlocked{% else %}locked{% endif %}" data-ach-id="{{ ach.id }}">
+                    <div class="ach-badge">
+                        {% if ach.icon_url %}
+                            <img src="{{ ach.icon_url }}" alt="{{ ach.title }}">
+                        {% else %}
+                            <span class="ach-badge-num mono">{{ ach.badge_text }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="ach-info">
+                        <strong>{{ ach.title }}</strong>
+                        <small>{{ ach.description }}</small>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Paneles Poop in a row / Pee in a row (4 columnas en PC, franjas una debajo de otra en móvil) -->
+        {% for group_key, slots in streak_panels.items %}
+        <div class="ach-panel-wrap hidden" data-ach-panel="{{ group_key }}">
+            <div class="slots-grid">
+                {% for slot in slots %}
+                <div class="slot-column">
+                    <div class="slot-col-header mono">{{ slot.slot_label }}</div>
+                    <div class="slot-items">
+                        {% for ach in slot.items %}
+                        <div class="ach-card {% if ach.unlocked %}unlocked{% else %}locked{% endif %}" data-ach-id="{{ ach.id }}">
+                            <div class="ach-badge">
+                                {% if ach.icon_url %}
+                                    <img src="{{ ach.icon_url }}" alt="{{ ach.title }}">
+                                {% else %}
+                                    <span class="ach-badge-num mono">{{ ach.badge_text }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="ach-info">
+                                <strong>{{ ach.title }}</strong>
+                                <small>{{ ach.description }}</small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

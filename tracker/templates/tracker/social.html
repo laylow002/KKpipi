@@ -1,0 +1,184 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Amigos y Grupos · KKππ{% endblock %}
+
+{% block content %}
+<div id="socialRoot"
+     data-api-url="{% url 'social_chart_api' %}"
+     data-scope="{{ scope_key }}"
+     data-type="{{ log_type }}"
+     data-date="{{ target_date }}"
+     data-today="{{ today_iso }}">
+    <script id="initialChartData" type="application/json">{{ chart_data_json|safe }}</script>
+
+    <!-- Selector de vista: Todos mis amigos o cada grupo -->
+    <section class="scope-bar">
+        <div class="scope-pills" id="scopePills">
+            <button type="button"
+                    class="scope-pill {% if scope_key == 'friends' %}active{% endif %}"
+                    data-scope="friends">
+                Todos mis amigos
+            </button>
+
+            {% for grp in user_groups %}
+            <button type="button"
+                    class="scope-pill {% if selected_group and selected_group.id == grp.id %}active{% endif %}"
+                    data-scope="group:{{ grp.id }}"
+                    data-group-code="{{ grp.code }}"
+                    data-group-id="{{ grp.id }}">
+                {{ grp.name }}
+                <span class="scope-count mono">{{ grp.members.count }}</span>
+            </button>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Escenario principal de cubos 3D -->
+    <section class="bento-card slime-stage-card spotlight-card">
+        <div class="slime-controls">
+            <div class="slime-title-row">
+                <h1 id="slimeScopeTitle">{{ scope_title }}</h1>
+                <span class="group-code-chip {% if not selected_group %}hidden{% endif %}" id="groupCodeBadge" title="Pulsa para copiar código">
+                    Código: <strong class="mono" id="groupCodeValue">{% if selected_group %}{{ selected_group.code }}{% endif %}</strong>
+                </span>
+            </div>
+
+            <div class="slime-filters">
+                <div class="segmented-control" id="socialTypeSwitch">
+                    <button type="button" class="seg-btn {% if log_type == 'poop' %}active{% endif %}" data-social-type="poop">💩 Poop</button>
+                    <button type="button" class="seg-btn {% if log_type == 'pee' %}active{% endif %}" data-social-type="pee">💧 Pee</button>
+                </div>
+
+                <div class="date-stepper">
+                    <button type="button" class="icon-btn" id="prevDayBtn" aria-label="Día anterior">‹</button>
+                    <input type="date" id="socialDateInput" value="{{ target_date }}" max="{{ today_iso }}">
+                    <button type="button" class="icon-btn" id="nextDayBtn" aria-label="Día siguiente" {% if target_date >= today_iso %}disabled{% endif %}>›</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pista 3D -->
+        <div class="slime-arena-wrap">
+            <div class="slime-arena" id="slimeArena"></div>
+            <div class="slime-floor" aria-hidden="true"></div>
+        </div>
+
+        <!-- Leyenda debajo de la gráfica -->
+        <div class="slime-legend-section">
+            <div class="slime-legend" id="slimeLegend"></div>
+            <span class="muted-text mono" id="slimeDateLabel"></span>
+        </div>
+    </section>
+
+    <!-- Gestión de Amigos y Grupos -->
+    <section class="social-manage-grid">
+        <article class="bento-card manage-card spotlight-card">
+            <div class="card-head">
+                <h2>Amigos ({{ friends|length }})</h2>
+            </div>
+
+            <form action="{% url 'send_friend_request' %}" method="post" class="inline-form">
+                {% csrf_token %}
+                <input type="text" name="username"required>
+                <button type="submit" class="btn-primary btn-sm">Añadir</button>
+            </form>
+
+            {% if incoming_requests %}
+            <ul class="entity-list">
+                {% for req in incoming_requests %}
+                <li class="entity-row">
+                    <a href="{% url 'perfil_usuario' req.from_user.username %}" class="entity-user entity-link">
+                        {% if req.from_user.profile.avatar %}
+                            <img src="{{ req.from_user.profile.avatar.url }}" alt="{{ req.from_user.username }}" class="mini-avatar">
+                        {% else %}
+                            <span class="mini-avatar mini-avatar-fallback">{{ req.from_user.username|slice:":1"|upper }}</span>
+                        {% endif %}
+                        <strong>{{ req.from_user.username }}</strong>
+                    </a>
+                    <div class="row-actions">
+                        <form action="{% url 'respond_friend_request' req.id 'accept' %}" method="post">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-primary btn-xs">Aceptar</button>
+                        </form>
+                        <form action="{% url 'respond_friend_request' req.id 'reject' %}" method="post">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-ghost btn-xs">Rechazar</button>
+                        </form>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            {% if outgoing_requests %}
+            <ul class="entity-list">
+                {% for req in outgoing_requests %}
+                <li class="entity-row">
+                    <a href="{% url 'perfil_usuario' req.to_user.username %}" class="entity-user entity-link">
+                        <span>{{ req.to_user.username }} <small class="muted-text">(pendiente)</small></span>
+                    </a>
+                    <form action="{% url 'respond_friend_request' req.id 'remove' %}" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-ghost btn-xs">Cancelar</button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            <ul class="entity-list">
+                {% for friend in friends %}
+                <li class="entity-row">
+                    <a href="{% url 'perfil_usuario' friend.username %}" class="entity-user entity-link">
+                        {% if friend.profile.avatar %}
+                            <img src="{{ friend.profile.avatar.url }}" alt="{{ friend.username }}" class="mini-avatar">
+                        {% else %}
+                            <span class="mini-avatar mini-avatar-fallback">{{ friend.username|slice:":1"|upper }}</span>
+                        {% endif %}
+                        <span>{{ friend.username }}</span>
+                    </a>
+                    <a href="{% url 'perfil_usuario' friend.username %}" class="btn-ghost btn-xs">Ver perfil</a>
+                </li>
+                {% empty %}
+                <li class="empty-note">Aún no tienes amigos añadidos.</li>
+                {% endfor %}
+            </ul>
+        </article>
+
+        <article class="bento-card manage-card spotlight-card">
+            <div class="card-head">
+                <h2>Grupos ({{ user_groups|length }})</h2>
+            </div>
+
+            <form action="{% url 'create_group' %}" method="post" class="inline-form">
+                {% csrf_token %}
+                {{ group_form.name }}
+                <button type="submit" class="btn-primary btn-sm">Crear</button>
+            </form>
+
+            <form action="{% url 'join_group' %}" method="post" class="inline-form">
+                {% csrf_token %}
+                <input type="text" name="code" placeholder="Código de invitación" required maxlength="10">
+                <button type="submit" class="btn-ghost btn-sm">Unirse</button>
+            </form>
+
+            <ul class="entity-list">
+                {% for grp in user_groups %}
+                <li class="entity-row">
+                    <div class="entity-user">
+                        <strong>{{ grp.name }}</strong>
+                        <span class="code-pill mono">{{ grp.code }}</span>
+                    </div>
+                    <form action="{% url 'leave_group' grp.id %}" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-ghost btn-xs">Salir</button>
+                    </form>
+                </li>
+                {% empty %}
+                <li class="empty-note">Crea un grupo o únete con un código.</li>
+                {% endfor %}
+            </ul>
+        </article>
+    </section>
+</div>
+{% endblock %}
