@@ -425,7 +425,7 @@
         }
     }
 
-    // Auto-refresh de solicitudes de amistad (en todas las pantallas)
+    // Auto-refresh de solicitudes de amistad
     const notifUrl = document.body.dataset.notifUrl;
     const globalCsrf = document.body.dataset.csrf;
     if (notifUrl) {
@@ -479,7 +479,6 @@
                 if (!res.ok) return;
                 const data = await res.json();
 
-                // Actualizar badge del menú superior
                 if (badgeEl) {
                     if (data.pending_count > 0) {
                         badgeEl.textContent = data.pending_count;
@@ -741,7 +740,7 @@
     }
 
     // =========================================================
-    // 5. Pantalla Principal: Mantener 2s, Sonidos, Bento y Logros
+    // 5. Pantalla Principal: Mantener 2s, Gráfica % y Logros
     // =========================================================
     const dashboardRoot = document.getElementById('dashboardRoot');
     if (dashboardRoot) {
@@ -749,6 +748,7 @@
         const logUrl = dashboardRoot.dataset.logUrl;
         let metricsStore = JSON.parse(document.getElementById('metricsData').textContent);
         let currentMode = 'all';
+        let selectedHour = null;
 
         function animateNumber(el, targetVal, decimals = 0) {
             const currentVal = parseFloat(el.textContent.replace(',', '.')) || 0;
@@ -782,35 +782,114 @@
             if (peePill) peePill.classList.toggle('is-lit', peeStreak > 0);
         }
 
-        // Todas las 24 horas con su etiqueta debajo alineada
-        function renderHourlyChart(hourlyCounts, mode) {
-            const container = document.getElementById('hourlyChart');
+        function updateHourlyReadout(hour, mode) {
             const hoverLabel = document.getElementById('hourlyHoverLabel');
+            if (!hoverLabel) return;
+
+            if (hour === null || hour === undefined) {
+                hoverLabel.textContent = '24h';
+                return;
+            }
+
+            const hh = String(hour).padStart(2, '0');
+            const poopCounts = metricsStore.poop?.hourly_counts || Array(24).fill(0);
+            const peeCounts = metricsStore.pee?.hourly_counts || Array(24).fill(0);
+            const p = Number(poopCounts[hour] || 0);
+            const w = Number(peeCounts[hour] || 0);
+
+            if (mode === 'poop') {
+                const total = Number(metricsStore.poop?.total || 0);
+                const pct = total > 0 ? Math.round((p / total) * 100) : 0;
+                hoverLabel.innerHTML = `
+                    <span class="hl-hour">${hh}:00 – ${hh}:59</span>
+                    <span class="hl-poop">💩 ${p}</span>
+                    <span class="hl-pct">(${pct}%)</span>
+                `;
+            } else if (mode === 'pee') {
+                const total = Number(metricsStore.pee?.total || 0);
+                const pct = total > 0 ? Math.round((w / total) * 100) : 0;
+                hoverLabel.innerHTML = `
+                    <span class="hl-hour">${hh}:00 – ${hh}:59</span>
+                    <span class="hl-pee">💧 ${w}</span>
+                    <span class="hl-pct">(${pct}%)</span>
+                `;
+            } else {
+                const total = Number(metricsStore.all?.total || 0);
+                const pct = total > 0 ? Math.round(((p + w) / total) * 100) : 0;
+                hoverLabel.innerHTML = `
+                    <span class="hl-hour">${hh}:00 – ${hh}:59</span>
+                    <span class="hl-poop">💩 ${p}</span>
+                    <span class="hl-pee">💧 ${w}</span>
+                    <span class="hl-pct">(${pct}%)</span>
+                `;
+            }
+        }
+
+        // Gráfica 24h en escala 0-100% con porciones de Poop (color caca) y Pee (color agua)
+        function renderHourlyChart(mode) {
+            const container = document.getElementById('hourlyChart');
             if (!container) return;
 
-            const maxVal = Math.max(...hourlyCounts, 1);
+            const poopCounts = metricsStore.poop?.hourly_counts || Array(24).fill(0);
+            const peeCounts = metricsStore.pee?.hourly_counts || Array(24).fill(0);
+            const allTotal = Number(metricsStore.all?.total || 0);
+            const poopTotal = Number(metricsStore.poop?.total || 0);
+            const peeTotal = Number(metricsStore.pee?.total || 0);
+
+            if (selectedHour === null) {
+                const peak = metricsStore[mode]?.peak_hour;
+                if (peak !== null && peak !== undefined) selectedHour = peak;
+            }
+
             container.innerHTML = '';
 
-            hourlyCounts.forEach((count, hour) => {
-                const pct = count === 0 ? 4 : Math.max(10, Math.round((count / maxVal) * 100));
+            for (let hour = 0; hour < 24; hour++) {
+                const p = Number(poopCounts[hour] || 0);
+                const w = Number(peeCounts[hour] || 0);
                 const hh = String(hour).padStart(2, '0');
+
+                let segsHtml = '';
+                if (mode === 'all') {
+                    const pPct = allTotal > 0 ? (p / allTotal) * 100 : 0;
+                    const wPct = allTotal > 0 ? (w / allTotal) * 100 : 0;
+                    if (p > 0) {
+                        segsHtml += `<div class="hour-seg hour-seg-poop ${w === 0 ? 'is-top' : ''}" style="height: ${pPct.toFixed(2)}%"></div>`;
+                    }
+                    if (w > 0) {
+                        segsHtml += `<div class="hour-seg hour-seg-pee ${p === 0 ? 'is-only' : ''}" style="height: ${wPct.toFixed(2)}%"></div>`;
+                    }
+                } else if (mode === 'poop') {
+                    const pPct = poopTotal > 0 ? (p / poopTotal) * 100 : 0;
+                    if (p > 0) {
+                        segsHtml += `<div class="hour-seg hour-seg-poop is-top" style="height: ${pPct.toFixed(2)}%"></div>`;
+                    }
+                } else {
+                    const wPct = peeTotal > 0 ? (w / peeTotal) * 100 : 0;
+                    if (w > 0) {
+                        segsHtml += `<div class="hour-seg hour-seg-pee is-only" style="height: ${wPct.toFixed(2)}%"></div>`;
+                    }
+                }
+
                 const col = document.createElement('div');
-                const modeClass = mode === 'pee' ? 'is-pee' : mode === 'poop' ? 'is-poop' : '';
-                col.className = `hour-col ${modeClass}`;
+                col.className = `hour-col ${selectedHour === hour ? 'is-selected' : ''}`;
                 col.innerHTML = `
-                    <div class="hour-bar-track">
-                        <div class="hour-bar-fill" style="height: ${pct}%"></div>
-                    </div>
+                    <div class="hour-bar-track">${segsHtml}</div>
                     <span class="hour-label">${hh}</span>
                 `;
-                col.addEventListener('pointerenter', () => {
-                    hoverLabel.textContent = `${hh}:00 – ${hh}:59 · ${count}`;
-                });
-                col.addEventListener('click', () => {
-                    hoverLabel.textContent = `${hh}:00 – ${hh}:59 · ${count}`;
-                });
+
+                const selectThisHour = () => {
+                    selectedHour = hour;
+                    container.querySelectorAll('.hour-col.is-selected').forEach((c) => c.classList.remove('is-selected'));
+                    col.classList.add('is-selected');
+                    updateHourlyReadout(hour, mode);
+                };
+
+                col.addEventListener('pointerenter', () => updateHourlyReadout(hour, mode));
+                col.addEventListener('click', selectThisHour);
                 container.appendChild(col);
-            });
+            }
+
+            updateHourlyReadout(selectedHour, mode);
         }
 
         function renderMetrics(mode) {
@@ -832,7 +911,7 @@
             }
 
             updateStreakUI();
-            renderHourlyChart(data.hourly_counts || Array(24).fill(0), mode);
+            renderHourlyChart(mode);
         }
 
         document.querySelectorAll('[data-metric-mode]').forEach((btn) => {
@@ -1028,7 +1107,7 @@
     }
 
     // =========================================================
-    // 6. Pantalla Social: Cubos 3D y límites de fecha por grupo
+    // 6. Pantalla Social: Bloques 3D redondeados orgánicos
     // =========================================================
     const socialRoot = document.getElementById('socialRoot');
     if (socialRoot) {
@@ -1050,6 +1129,96 @@
         const nextDayBtn = document.getElementById('nextDayBtn');
         const groupCodeBadge = document.getElementById('groupCodeBadge');
         const groupCodeValue = document.getElementById('groupCodeValue');
+
+        const CUBE_SILHOUETTE =
+            'M 59 9 L 83 20 Q 92 24 91.5 34 L 90.5 58 Q 90 68 81 73 L 59 85 Q 50 90 41 85 L 19 73 Q 10 68 9.5 58 L 8.5 34 Q 8 24 17 20 L 41 9 Q 50 5 59 9 Z';
+
+        const SHARED_SVG_DEFS = `
+            <svg class="squish-svg-defs" aria-hidden="true">
+                <defs>
+                    <clipPath id="squishCubeClip">
+                        <path d="${CUBE_SILHOUETTE}"/>
+                    </clipPath>
+
+                    <!-- Gradientes de luz 3D para Poop (marrón orgánico húmedo) -->
+                    <linearGradient id="poopTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#9e5928"/>
+                        <stop offset="55%" stop-color="#7c3e16"/>
+                        <stop offset="100%" stop-color="#5d2b0d"/>
+                    </linearGradient>
+                    <linearGradient id="poopLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#87451a"/>
+                        <stop offset="65%" stop-color="#5d2c0e"/>
+                        <stop offset="100%" stop-color="#3f1b06"/>
+                    </linearGradient>
+                    <linearGradient id="poopRightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#57270a"/>
+                        <stop offset="65%" stop-color="#3d1905"/>
+                        <stop offset="100%" stop-color="#270e02"/>
+                    </linearGradient>
+
+                    <!-- Textura orgánica grumosa y brillante de caca -->
+                    <pattern id="poopTex" width="32" height="32" patternUnits="userSpaceOnUse">
+                        <ellipse cx="7" cy="8" rx="6.5" ry="4.5" transform="rotate(-18 7 8)" fill="#421c07" opacity="0.55"/>
+                        <ellipse cx="22" cy="7" rx="7" ry="4.2" transform="rotate(14 22 7)" fill="#9e5624" opacity="0.45"/>
+                        <ellipse cx="15" cy="17" rx="7.5" ry="5" transform="rotate(-10 15 17)" fill="#361504" opacity="0.5"/>
+                        <ellipse cx="28" cy="21" rx="6" ry="4.5" transform="rotate(20 28 21)" fill="#8c481c" opacity="0.45"/>
+                        <ellipse cx="6" cy="25" rx="6.2" ry="4" transform="rotate(12 6 25)" fill="#a85e2a" opacity="0.42"/>
+                        <ellipse cx="19" cy="28" rx="5.5" ry="3.6" transform="rotate(-22 19 28)" fill="#2e1103" opacity="0.52"/>
+                        <!-- Pequeños grumos + brillos húmedos -->
+                        <circle cx="11" cy="11" r="2.2" fill="#54250a" opacity="0.6"/>
+                        <circle cx="25" cy="14" r="2.6" fill="#3a1705" opacity="0.55"/>
+                        <circle cx="13" cy="24" r="2.1" fill="#7c3d15" opacity="0.55"/>
+                        <ellipse cx="6" cy="6.5" rx="2.3" ry="1.0" transform="rotate(-20 6 6.5)" fill="#fff3e2" opacity="0.55"/>
+                        <ellipse cx="21" cy="5.8" rx="2.6" ry="1.1" transform="rotate(12 21 5.8)" fill="#fff3e2" opacity="0.48"/>
+                        <ellipse cx="14" cy="15.2" rx="2.1" ry="0.9" transform="rotate(-12 14 15.2)" fill="#fff3e2" opacity="0.44"/>
+                        <ellipse cx="27" cy="19.5" rx="2.2" ry="0.95" transform="rotate(18 27 19.5)" fill="#fff3e2" opacity="0.5"/>
+                        <ellipse cx="5.5" cy="23.5" rx="2.0" ry="0.85" transform="rotate(10 5.5 23.5)" fill="#fff3e2" opacity="0.42"/>
+                    </pattern>
+
+                    <!-- Gradientes de luz 3D para Pee (líquido brillante amarillo dorado) -->
+                    <linearGradient id="peeTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fff9a8"/>
+                        <stop offset="55%" stop-color="#f7df2c"/>
+                        <stop offset="100%" stop-color="#e3bd07"/>
+                    </linearGradient>
+                    <linearGradient id="peeLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fae43c"/>
+                        <stop offset="65%" stop-color="#e3be09"/>
+                        <stop offset="100%" stop-color="#bd9600"/>
+                    </linearGradient>
+                    <linearGradient id="peeRightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#d6ae00"/>
+                        <stop offset="65%" stop-color="#b08a00"/>
+                        <stop offset="100%" stop-color="#876600"/>
+                    </linearGradient>
+
+                    <!-- Textura líquida brillante con burbujitas para Pee -->
+                    <pattern id="peeTex" width="38" height="38" patternUnits="userSpaceOnUse">
+                        <ellipse cx="10" cy="10" rx="8" ry="4.5" transform="rotate(-18 10 10)" fill="#fffde0" opacity="0.32"/>
+                        <ellipse cx="28" cy="26" rx="9" ry="5" transform="rotate(15 28 26)" fill="#b88f00" opacity="0.22"/>
+                        <circle cx="9" cy="26" r="3.4" fill="#fff9b3" fill-opacity="0.35" stroke="#ffffff" stroke-opacity="0.55" stroke-width="0.9"/>
+                        <circle cx="8" cy="24.8" r="1.1" fill="#ffffff" opacity="0.85"/>
+                        <circle cx="27" cy="11" r="2.6" fill="#fff9b3" fill-opacity="0.3" stroke="#ffffff" stroke-opacity="0.5" stroke-width="0.8"/>
+                        <circle cx="26.2" cy="10.2" r="0.8" fill="#ffffff" opacity="0.8"/>
+                        <circle cx="19" cy="18" r="1.9" fill="#ffffff" opacity="0.45"/>
+                        <circle cx="33" cy="31" r="1.5" fill="#ffffff" opacity="0.4"/>
+                    </pattern>
+
+                    <!-- Brillos de aristas redondeadas -->
+                    <linearGradient id="bevelTop" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.05"/>
+                        <stop offset="50%" stop-color="#ffffff" stop-opacity="0.45"/>
+                        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.08"/>
+                    </linearGradient>
+                    <linearGradient id="bevelCenter" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.42"/>
+                        <stop offset="45%" stop-color="#ffffff" stop-opacity="0.14"/>
+                        <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+        `;
 
         function clampStateDate() {
             if (state.date > maxDate) state.date = maxDate;
@@ -1075,14 +1244,14 @@
             }
         }
 
-        function tapCube(blockWrap, stackBlocks, clickedIndex) {
+        function squishBlock(blockWrap, stackBlocks, clickedIndex) {
             if (!window.gsap) return;
-            if (navigator.vibrate) navigator.vibrate(10);
+            if (navigator.vibrate) navigator.vibrate(12);
 
             gsap.fromTo(
                 blockWrap,
-                { y: 0, scale: 0.9, rotation: -3 },
-                { y: 0, scale: 1, rotation: 0, duration: 0.55, ease: 'elastic.out(1.2, 0.42)' }
+                { scaleX: 1.2, scaleY: 0.74, y: 6 },
+                { scaleX: 1, scaleY: 1, y: 0, duration: 0.72, ease: 'elastic.out(1.2, 0.34)' }
             );
 
             stackBlocks.forEach((upper, idx) => {
@@ -1090,15 +1259,50 @@
                     const dist = idx - clickedIndex;
                     gsap.fromTo(
                         upper,
-                        { y: -5 / dist },
-                        { y: 0, duration: 0.48, delay: dist * 0.035, ease: 'back.out(2)' }
+                        { y: 8 / dist, scaleX: 1.09, scaleY: 0.91 },
+                        {
+                            y: 0,
+                            scaleX: 1,
+                            scaleY: 1,
+                            duration: 0.68,
+                            delay: dist * 0.04,
+                            ease: 'elastic.out(1.05, 0.36)',
+                        }
                     );
                 }
             });
         }
 
-        function renderMinecraftChart(data) {
-            arena.innerHTML = '';
+        function buildSquishyBlockHtml(isPee, timeText) {
+            const prefix = isPee ? 'pee' : 'poop';
+            const texOpacity = isPee ? '0.78' : '0.92';
+            const shine1 = isPee ? '0.48' : '0.28';
+            const shine2 = isPee ? '0.42' : '0.34';
+            const rimStroke = isPee ? 'rgba(255,252,190,0.68)' : 'rgba(255,214,174,0.28)';
+
+            return `
+                <div class="squish-body">
+                    <svg class="squish-svg" viewBox="0 0 100 96" aria-hidden="true">
+                        <ellipse class="squish-contact-shadow" cx="50" cy="87" rx="34" ry="7.5"/>
+                        <g clip-path="url(#squishCubeClip)">
+                            <path d="M50 3 L95 24 L50 45 L5 24 Z" fill="url(#${prefix}TopGrad)"/>
+                            <path d="M5 24 L50 45 L50 93 L7 70 Z" fill="url(#${prefix}LeftGrad)"/>
+                            <path d="M95 24 L93 70 L50 93 L50 45 Z" fill="url(#${prefix}RightGrad)"/>
+                            <rect x="0" y="0" width="100" height="96" fill="url(#${prefix}Tex)" opacity="${texOpacity}"/>
+                            <path d="M16 26 Q50 43 84 26" fill="none" stroke="url(#bevelTop)" stroke-width="5.5" stroke-linecap="round"/>
+                            <path d="M50 44 L50 84" fill="none" stroke="url(#bevelCenter)" stroke-width="4.5" stroke-linecap="round"/>
+                            <ellipse cx="43" cy="20" rx="16" ry="5.2" transform="rotate(-14 43 20)" fill="rgba(255,255,255,${shine1})"/>
+                            <ellipse cx="25" cy="40" rx="5.5" ry="2.4" transform="rotate(26 25 40)" fill="rgba(255,255,255,${shine2})"/>
+                            <path d="${CUBE_SILHOUETTE}" fill="none" stroke="${rimStroke}" stroke-width="2.4"/>
+                        </g>
+                    </svg>
+                    <span class="squish-time">${timeText}</span>
+                </div>
+            `;
+        }
+
+        function renderSquishyChart(data) {
+            arena.innerHTML = SHARED_SVG_DEFS;
             legendEl.innerHTML = '';
 
             const isPee = data.log_type === 'pee';
@@ -1109,7 +1313,7 @@
             }
 
             if (!data.columns || !data.columns.length) {
-                arena.innerHTML = '<div class="empty-note">No hay usuarios en esta vista todavía.</div>';
+                arena.insertAdjacentHTML('beforeend', '<div class="empty-note">No hay usuarios en esta vista todavía.</div>');
                 return;
             }
 
@@ -1138,21 +1342,25 @@
                 } else {
                     col.blocks.forEach((blk, blkIdx) => {
                         const wrap = document.createElement('div');
-                        wrap.className = `mc-block-wrap ${blockTypeClass}`;
+                        wrap.className = `squish-block-wrap ${blockTypeClass}`;
+                        wrap.style.setProperty('--i', String(blkIdx + colIdx * 0.7));
                         wrap.style.zIndex = String(blkIdx + 1);
                         wrap.title = `${col.username} · ${blk.time}`;
-                        wrap.innerHTML = `
-                            <div class="mc-cube">
-                                <div class="mc-face mc-top"></div>
-                                <div class="mc-face mc-right"></div>
-                                <div class="mc-face mc-left"></div>
-                                <div class="mc-face mc-front">
-                                    <span class="mc-time">${blk.time}</span>
-                                </div>
-                            </div>
-                        `;
+                        wrap.innerHTML = buildSquishyBlockHtml(isPee, blk.time);
 
-                        wrap.addEventListener('click', () => tapCube(wrap, blockWraps, blkIdx));
+                        wrap.addEventListener('click', () => squishBlock(wrap, blockWraps, blkIdx));
+                        if (window.matchMedia('(hover: hover)').matches) {
+                            wrap.addEventListener('mouseenter', () => {
+                                if (window.gsap) {
+                                    gsap.fromTo(
+                                        wrap,
+                                        { scaleX: 1.1, scaleY: 0.89 },
+                                        { scaleX: 1, scaleY: 1, duration: 0.55, ease: 'elastic.out(1.05, 0.38)' }
+                                    );
+                                }
+                            });
+                        }
+
                         stackEl.appendChild(wrap);
                         blockWraps.push(wrap);
                     });
@@ -1172,14 +1380,15 @@
                     blockWraps.forEach((wrap, idx) => {
                         gsap.fromTo(
                             wrap,
-                            { opacity: 0, y: -36, scale: 0.85 },
+                            { opacity: 0, y: -38, scaleX: 0.76, scaleY: 1.24 },
                             {
                                 opacity: 1,
                                 y: 0,
-                                scale: 1,
-                                duration: 0.45,
-                                delay: colIdx * 0.06 + idx * 0.06,
-                                ease: 'back.out(1.4)',
+                                scaleX: 1,
+                                scaleY: 1,
+                                duration: 0.75,
+                                delay: colIdx * 0.06 + idx * 0.07,
+                                ease: 'elastic.out(1.05, 0.38)',
                             }
                         );
                     });
@@ -1237,7 +1446,7 @@
                         groupCodeBadge.classList.add('hidden');
                     }
                 }
-                renderMinecraftChart(data);
+                renderSquishyChart(data);
             } catch (err) {
                 showToast('Error', 'No se pudo cargar la gráfica.');
             }
@@ -1299,6 +1508,6 @@
 
         syncDateLimitUI();
         const initialData = JSON.parse(document.getElementById('initialChartData').textContent);
-        renderMinecraftChart(initialData);
+        renderSquishyChart(initialData);
     }
-})();   
+})();

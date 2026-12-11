@@ -93,14 +93,23 @@
             </div>
         </article>
 
-        <!-- Gráfica 24 horas con todas las horas debajo -->
+        <!-- Gráfica 24 horas en escala de % (color caca + color agua) -->
         <article class="bento-card hourly-card spotlight-card">
-            <div class="card-head">
+            <div class="card-head hourly-head">
                 <h3>Horarios</h3>
-                <span class="mono muted-text" id="hourlyHoverLabel">24h</span>
+                <div class="hourly-readout mono" id="hourlyHoverLabel">24h</div>
             </div>
-            <div class="hourly-chart-wrap">
-                <div class="hourly-chart" id="hourlyChart"></div>
+            <div class="hourly-layout">
+                <div class="hourly-y-axis mono" aria-hidden="true">
+                    <span>100%</span>
+                    <span>75%</span>
+                    <span>50%</span>
+                    <span>25%</span>
+                    <span>0%</span>
+                </div>
+                <div class="hourly-chart-wrap">
+                    <div class="hourly-chart" id="hourlyChart"></div>
+                </div>
             </div>
         </article>
 
