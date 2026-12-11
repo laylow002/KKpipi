@@ -35,7 +35,6 @@
         return curve;
     }
 
-    // Sonido de carga al mantener pulsado 2 segundos
     function stopChargeSound(aborted = false) {
         if (!activeCharge) return;
         const { ctx, masterGain, oscs, mainOsc } = activeCharge;
@@ -47,7 +46,6 @@
             masterGain.gain.setValueAtTime(Math.max(masterGain.gain.value, 0.001), now);
 
             if (aborted && mainOsc) {
-                // Pequeña caída rápida si sueltas antes de completar
                 mainOsc.frequency.cancelScheduledValues(now);
                 mainOsc.frequency.setValueAtTime(Math.max(mainOsc.frequency.value, 60), now);
                 mainOsc.frequency.exponentialRampToValueAtTime(45, now + 0.09);
@@ -83,7 +81,6 @@
         const filter = ctx.createBiquadFilter();
 
         if (isPoop) {
-            // Carga grave con presión creciente
             mainOsc.type = 'sawtooth';
             mainOsc.frequency.setValueAtTime(88, t);
             mainOsc.frequency.exponentialRampToValueAtTime(295, t + dur);
@@ -97,7 +94,6 @@
             filter.frequency.exponentialRampToValueAtTime(1250, t + dur);
             filter.Q.value = 3.2;
         } else {
-            // Carga líquida brillante subiendo de tono
             mainOsc.type = 'sine';
             mainOsc.frequency.setValueAtTime(250, t);
             mainOsc.frequency.exponentialRampToValueAtTime(860, t + dur);
@@ -112,7 +108,6 @@
             filter.Q.value = 2.0;
         }
 
-        // Pulso que se acelera conforme se acerca al 100%
         const pulseLfo = ctx.createOscillator();
         const pulseDepth = ctx.createGain();
         pulseLfo.type = 'sine';
@@ -126,7 +121,6 @@
         mainOsc.connect(filter);
         subOsc.connect(subGain).connect(filter);
         filter.connect(masterGain).connect(ctx.destination);
-
         pulseLfo.connect(pulseDepth).connect(masterGain.gain);
 
         const oscs = [mainOsc, subOsc, pulseLfo];
@@ -138,7 +132,6 @@
         activeCharge = { ctx, masterGain, oscs, mainOsc };
     }
 
-    // 💩 Poop: pedo vibratorio (prrrbt) + plop al agua con chapoteo
     function playPoopSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -231,7 +224,6 @@
         splash.start(plopT + 0.01);
     }
 
-    // 💧 Pee: chorro de agua continuo cayendo al váter + burbujeo líquido
     function playPeeSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -290,7 +282,6 @@
         });
     }
 
-    // 🔥 COMBO: pedo rápido + chorro + fanfarria arcade
     function playComboSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -332,7 +323,6 @@
         });
     }
 
-    // 🏆 Logro desbloqueado: "pi-pi-pi-puuu!" estilo cajas 8-bit de Mario
     function playAchievementSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -384,7 +374,7 @@
     }
 
     // =========================================================
-    // 2. Spotlight solo en PC con ratón + utilidades
+    // 2. Spotlight, Toasts y Auto-refresh de notificaciones
     // =========================================================
     if (window.matchMedia('(hover: hover)').matches) {
         document.querySelectorAll('.spotlight-card').forEach((card) => {
@@ -429,10 +419,110 @@
             );
             setTimeout(() => {
                 gsap.to(el, { opacity: 0, y: 10, duration: 0.25, onComplete: () => el.remove() });
-            }, isAchievement ? 4800 : 2800);
+            }, isAchievement ? 4800 : 3000);
         } else {
-            setTimeout(() => el.remove(), 3200);
+            setTimeout(() => el.remove(), 3400);
         }
+    }
+
+    // Auto-refresh de solicitudes de amistad (en todas las pantallas)
+    const notifUrl = document.body.dataset.notifUrl;
+    const globalCsrf = document.body.dataset.csrf;
+    if (notifUrl) {
+        const badgeEl = document.getElementById('navNotifBadge');
+        const incomingListEl = document.getElementById('incomingRequestsList');
+        const friendsCountEl = document.getElementById('friendsCountValue');
+
+        let notifInitialized = false;
+        let knownReqIds = new Set();
+        let lastFriendsCount = friendsCountEl ? Number(friendsCountEl.textContent) : null;
+
+        function renderIncomingList(requests) {
+            if (!incomingListEl) return;
+            if (!requests.length) {
+                incomingListEl.innerHTML = '';
+                incomingListEl.classList.add('hidden');
+                return;
+            }
+
+            incomingListEl.classList.remove('hidden');
+            incomingListEl.innerHTML = requests.map((req) => {
+                const avatarHtml = req.avatar_url
+                    ? `<img src="${req.avatar_url}" alt="${req.username}" class="mini-avatar">`
+                    : `<span class="mini-avatar mini-avatar-fallback">${req.username.slice(0, 1).toUpperCase()}</span>`;
+
+                return `
+                    <li class="entity-row incoming-row" data-req-id="${req.id}">
+                        <a href="${req.profile_url}" class="entity-user entity-link">
+                            ${avatarHtml}
+                            <strong>${req.username}</strong>
+                        </a>
+                        <div class="row-actions">
+                            <form action="${req.accept_url}" method="post">
+                                <input type="hidden" name="csrfmiddlewaretoken" value="${globalCsrf}">
+                                <button type="submit" class="btn-primary btn-xs">Aceptar</button>
+                            </form>
+                            <form action="${req.reject_url}" method="post">
+                                <input type="hidden" name="csrfmiddlewaretoken" value="${globalCsrf}">
+                                <button type="submit" class="btn-ghost btn-xs">Rechazar</button>
+                            </form>
+                        </div>
+                    </li>
+                `;
+            }).join('');
+        }
+
+        async function pollNotifications() {
+            if (document.visibilityState === 'hidden') return;
+            try {
+                const res = await fetch(notifUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok) return;
+                const data = await res.json();
+
+                // Actualizar badge del menú superior
+                if (badgeEl) {
+                    if (data.pending_count > 0) {
+                        badgeEl.textContent = data.pending_count;
+                        badgeEl.classList.remove('hidden');
+                    } else {
+                        badgeEl.classList.add('hidden');
+                    }
+                }
+
+                const currentIds = new Set(data.incoming_requests.map((r) => r.id));
+
+                if (notifInitialized) {
+                    data.incoming_requests.forEach((req) => {
+                        if (!knownReqIds.has(req.id)) {
+                            showToast('Nueva solicitud de amistad', `${req.username} quiere añadirte.`, true);
+                        }
+                    });
+
+                    if (lastFriendsCount !== null && data.friends_count > lastFriendsCount) {
+                        showToast('Nuevo amigo', 'Han aceptado tu solicitud de amistad.', true);
+                        if (friendsCountEl) friendsCountEl.textContent = data.friends_count;
+                    }
+                }
+
+                const changedList =
+                    currentIds.size !== knownReqIds.size ||
+                    [...currentIds].some((id) => !knownReqIds.has(id));
+
+                if (incomingListEl && (changedList || !notifInitialized)) {
+                    renderIncomingList(data.incoming_requests);
+                }
+
+                knownReqIds = currentIds;
+                lastFriendsCount = data.friends_count;
+                notifInitialized = true;
+            } catch (_) {}
+        }
+
+        pollNotifications();
+        setInterval(pollNotifications, 12000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') pollNotifications();
+        });
     }
 
     // Vista previa de foto sin nombre de archivo
@@ -692,6 +782,7 @@
             if (peePill) peePill.classList.toggle('is-lit', peeStreak > 0);
         }
 
+        // Todas las 24 horas con su etiqueta debajo alineada
         function renderHourlyChart(hourlyCounts, mode) {
             const container = document.getElementById('hourlyChart');
             const hoverLabel = document.getElementById('hourlyHoverLabel');
@@ -702,6 +793,7 @@
 
             hourlyCounts.forEach((count, hour) => {
                 const pct = count === 0 ? 4 : Math.max(10, Math.round((count / maxVal) * 100));
+                const hh = String(hour).padStart(2, '0');
                 const col = document.createElement('div');
                 const modeClass = mode === 'pee' ? 'is-pee' : mode === 'poop' ? 'is-poop' : '';
                 col.className = `hour-col ${modeClass}`;
@@ -709,10 +801,12 @@
                     <div class="hour-bar-track">
                         <div class="hour-bar-fill" style="height: ${pct}%"></div>
                     </div>
-                    <span class="hour-label">${hour % 4 === 0 ? String(hour).padStart(2, '0') : ''}</span>
+                    <span class="hour-label">${hh}</span>
                 `;
                 col.addEventListener('pointerenter', () => {
-                    const hh = String(hour).padStart(2, '0');
+                    hoverLabel.textContent = `${hh}:00 – ${hh}:59 · ${count}`;
+                });
+                col.addEventListener('click', () => {
                     hoverLabel.textContent = `${hh}:00 – ${hh}:59 · ${count}`;
                 });
                 container.appendChild(col);
@@ -826,7 +920,6 @@
             }
         }
 
-        // Mantener pulsado 2 segundos con sonido de carga
         const HOLD_DURATION_MS = 2000;
         document.querySelectorAll('[data-hold-log]').forEach((btn) => {
             const logType = btn.dataset.holdLog;
@@ -935,7 +1028,7 @@
     }
 
     // =========================================================
-    // 6. Pantalla Social: Cubos 3D estilo Minecraft (Poop & Pee)
+    // 6. Pantalla Social: Cubos 3D y límites de fecha por grupo
     // =========================================================
     const socialRoot = document.getElementById('socialRoot');
     if (socialRoot) {
@@ -944,6 +1037,7 @@
         const state = {
             scope: socialRoot.dataset.scope,
             type: socialRoot.dataset.type,
+            minDate: socialRoot.dataset.minDate || '',
             date: socialRoot.dataset.date > maxDate ? maxDate : socialRoot.dataset.date,
         };
 
@@ -952,14 +1046,29 @@
         const dateLabelEl = document.getElementById('slimeDateLabel');
         const scopeTitleEl = document.getElementById('slimeScopeTitle');
         const dateInput = document.getElementById('socialDateInput');
+        const prevDayBtn = document.getElementById('prevDayBtn');
         const nextDayBtn = document.getElementById('nextDayBtn');
         const groupCodeBadge = document.getElementById('groupCodeBadge');
         const groupCodeValue = document.getElementById('groupCodeValue');
 
+        function clampStateDate() {
+            if (state.date > maxDate) state.date = maxDate;
+            if (state.minDate && state.date < state.minDate) state.date = state.minDate;
+        }
+
         function syncDateLimitUI() {
+            clampStateDate();
             if (dateInput) {
                 dateInput.max = maxDate;
+                if (state.minDate) {
+                    dateInput.min = state.minDate;
+                } else {
+                    dateInput.removeAttribute('min');
+                }
                 dateInput.value = state.date;
+            }
+            if (prevDayBtn) {
+                prevDayBtn.disabled = Boolean(state.minDate && state.date <= state.minDate);
             }
             if (nextDayBtn) {
                 nextDayBtn.disabled = state.date >= maxDate;
@@ -1096,19 +1205,26 @@
         }
 
         async function fetchAndRenderSocial() {
-            if (state.date > maxDate) state.date = maxDate;
-            syncDateLimitUI();
-
             const params = new URLSearchParams({
                 scope: state.scope,
                 type: state.type,
                 date: state.date,
             });
-            window.history.replaceState({}, '', `?${params.toString()}`);
 
             try {
                 const res = await fetch(`${apiUrl}?${params.toString()}`);
                 const data = await res.json();
+
+                state.minDate = data.min_date || '';
+                if (data.date) state.date = data.date;
+                syncDateLimitUI();
+
+                const cleanParams = new URLSearchParams({
+                    scope: state.scope,
+                    type: state.type,
+                    date: state.date,
+                });
+                window.history.replaceState({}, '', `?${cleanParams.toString()}`);
 
                 if (scopeTitleEl && data.scope_title) {
                     scopeTitleEl.textContent = data.scope_title;
@@ -1154,16 +1270,18 @@
             const dd = String(dt.getDate()).padStart(2, '0');
             const nextStr = `${yyyy}-${mm}-${dd}`;
             if (nextStr > maxDate) return;
+            if (state.minDate && nextStr < state.minDate) return;
             state.date = nextStr;
             fetchAndRenderSocial();
         }
 
         dateInput.addEventListener('change', () => {
             if (!dateInput.value) return;
-            state.date = dateInput.value > maxDate ? maxDate : dateInput.value;
+            state.date = dateInput.value;
+            clampStateDate();
             fetchAndRenderSocial();
         });
-        document.getElementById('prevDayBtn').addEventListener('click', () => shiftDate(-1));
+        prevDayBtn.addEventListener('click', () => shiftDate(-1));
         nextDayBtn.addEventListener('click', () => shiftDate(1));
 
         if (groupCodeBadge) {
@@ -1183,4 +1301,4 @@
         const initialData = JSON.parse(document.getElementById('initialChartData').textContent);
         renderMinecraftChart(initialData);
     }
-})();
+})();   

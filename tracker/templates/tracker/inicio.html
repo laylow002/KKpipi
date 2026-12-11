@@ -93,13 +93,15 @@
             </div>
         </article>
 
-        <!-- Gráfica 24 horas -->
+        <!-- Gráfica 24 horas con todas las horas debajo -->
         <article class="bento-card hourly-card spotlight-card">
             <div class="card-head">
                 <h3>Horarios</h3>
                 <span class="mono muted-text" id="hourlyHoverLabel">24h</span>
             </div>
-            <div class="hourly-chart" id="hourlyChart"></div>
+            <div class="hourly-chart-wrap">
+                <div class="hourly-chart" id="hourlyChart"></div>
+            </div>
         </article>
 
         <!-- Registros de hoy -->
@@ -151,7 +153,6 @@
                     </div>
                     <div class="ach-info">
                         <strong>{{ ach.title }}</strong>
-                        <small>{{ ach.description }}</small>
                     </div>
                 </div>
                 {% endfor %}
@@ -159,7 +160,7 @@
         </div>
         {% endfor %}
 
-        <!-- Paneles Poop in a row / Pee in a row (4 columnas en PC, franjas una debajo de otra en móvil) -->
+        <!-- Paneles Poop in a row / Pee in a row -->
         {% for group_key, slots in streak_panels.items %}
         <div class="ach-panel-wrap hidden" data-ach-panel="{{ group_key }}">
             <div class="slots-grid">
@@ -178,7 +179,6 @@
                             </div>
                             <div class="ach-info">
                                 <strong>{{ ach.title }}</strong>
-                                <small>{{ ach.description }}</small>
                             </div>
                         </div>
                         {% endfor %}

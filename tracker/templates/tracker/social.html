@@ -8,7 +8,8 @@
      data-scope="{{ scope_key }}"
      data-type="{{ log_type }}"
      data-date="{{ target_date }}"
-     data-today="{{ today_iso }}">
+     data-today="{{ today_iso }}"
+     data-min-date="{{ min_date }}">
     <script id="initialChartData" type="application/json">{{ chart_data_json|safe }}</script>
 
     <!-- Selector de vista: Todos mis amigos o cada grupo -->
@@ -50,8 +51,8 @@
                 </div>
 
                 <div class="date-stepper">
-                    <button type="button" class="icon-btn" id="prevDayBtn" aria-label="Día anterior">‹</button>
-                    <input type="date" id="socialDateInput" value="{{ target_date }}" max="{{ today_iso }}">
+                    <button type="button" class="icon-btn" id="prevDayBtn" aria-label="Día anterior" {% if min_date and target_date <= min_date %}disabled{% endif %}>‹</button>
+                    <input type="date" id="socialDateInput" value="{{ target_date }}" max="{{ today_iso }}" {% if min_date %}min="{{ min_date }}"{% endif %}>
                     <button type="button" class="icon-btn" id="nextDayBtn" aria-label="Día siguiente" {% if target_date >= today_iso %}disabled{% endif %}>›</button>
                 </div>
             </div>
@@ -74,19 +75,19 @@
     <section class="social-manage-grid">
         <article class="bento-card manage-card spotlight-card">
             <div class="card-head">
-                <h2>Amigos ({{ friends|length }})</h2>
+                <h2>Amigos (<span id="friendsCountValue">{{ friends|length }}</span>)</h2>
             </div>
 
             <form action="{% url 'send_friend_request' %}" method="post" class="inline-form">
                 {% csrf_token %}
-                <input type="text" name="username"required>
+                <input type="text" name="username" placeholder="Nombre de usuario exacto..." required>
                 <button type="submit" class="btn-primary btn-sm">Añadir</button>
             </form>
 
-            {% if incoming_requests %}
-            <ul class="entity-list">
+            <!-- Contenedor con auto-refresh de solicitudes recibidas -->
+            <ul class="entity-list {% if not incoming_requests %}hidden{% endif %}" id="incomingRequestsList">
                 {% for req in incoming_requests %}
-                <li class="entity-row">
+                <li class="entity-row incoming-row" data-req-id="{{ req.id }}">
                     <a href="{% url 'perfil_usuario' req.from_user.username %}" class="entity-user entity-link">
                         {% if req.from_user.profile.avatar %}
                             <img src="{{ req.from_user.profile.avatar.url }}" alt="{{ req.from_user.username }}" class="mini-avatar">
@@ -108,7 +109,6 @@
                 </li>
                 {% endfor %}
             </ul>
-            {% endif %}
 
             {% if outgoing_requests %}
             <ul class="entity-list">
@@ -158,7 +158,7 @@
 
             <form action="{% url 'join_group' %}" method="post" class="inline-form">
                 {% csrf_token %}
-                <input type="text" name="code" placeholder="Código de invitación" required maxlength="10">
+                <input type="text" name="code" placeholder="Código de invitación (ej. A7K9P2)" required maxlength="10">
                 <button type="submit" class="btn-ghost btn-sm">Unirse</button>
             </form>
 

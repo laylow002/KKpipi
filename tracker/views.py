@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -31,6 +32,7 @@ from .services import (
     get_top_achievements_by_category,
     get_user_friends,
     get_user_metrics,
+    process_avatar_image,
 )
 
 User = get_user_model()
@@ -44,16 +46,22 @@ STREAK_SHORT_LABELS = {
 }
 
 
-def _parse_date(date_str):
-    """Convierte YYYY-MM-DD y nunca permite fechas posteriores a hoy."""
+def _parse_date(date_str, min_date=None):
+    """Convierte YYYY-MM-DD, bloquea fechas futuras y respeta min_date si existe."""
     today = timezone.localdate()
     if not date_str:
-        return today
-    try:
-        parsed = datetime.strptime(date_str, '%Y-%m-%d').date()
-        return min(parsed, today)
-    except ValueError:
-        return today
+        parsed = today
+    else:
+        try:
+            parsed = datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            parsed = today
+
+    if parsed > today:
+        parsed = today
+    if min_date and parsed < min_date:
+        parsed = min_date
+    return parsed
 
 
 def auth_view(request):
@@ -73,8 +81,11 @@ def auth_view(request):
                 user = register_form.save()
                 profile = get_or_create_profile(user)
                 if register_form.cleaned_data.get('avatar'):
-                    profile.avatar = register_form.cleaned_data['avatar']
-                    profile.save()
+                    profile.avatar = process_avatar_image(
+                        register_form.cleaned_data['avatar'],
+                        user.id,
+                    )
+                    profile.save(update_fields=['avatar'])
                 login(request, user)
                 return redirect('inicio')
         else:
@@ -142,7 +153,6 @@ def inicio(request):
         item = {
             'id': ach.id,
             'title': ach.title,
-            'description': ach.description,
             'threshold': ach.threshold,
             'badge_text': badge_text,
             'icon_url': ach.icon.url if ach.icon else '',
@@ -257,7 +267,12 @@ def update_profile(request):
             request.user.save(update_fields=['username'])
 
         if form.cleaned_data.get('avatar'):
-            profile.avatar = form.cleaned_data['avatar']
+            if profile.avatar:
+                profile.avatar.delete(save=False)
+            profile.avatar = process_avatar_image(
+                form.cleaned_data['avatar'],
+                request.user.id,
+            )
             profile.save(update_fields=['avatar'])
 
         messages.success(request, 'Perfil actualizado.')
@@ -319,7 +334,6 @@ def create_log_api(request):
             {
                 'id': ach.id,
                 'title': ach.title,
-                'description': ach.description,
                 'icon_url': ach.icon.url if ach.icon else '',
             }
             for ach in newly_unlocked
@@ -343,6 +357,40 @@ def delete_log_api(request, log_id):
     })
 
 
+@login_required
+def notifications_api(request):
+    """Devuelve solicitudes de amistad pendientes en tiempo real para auto-refresh."""
+    incoming = (
+        Friendship.objects.filter(to_user=request.user, accepted=False)
+        .select_related('from_user', 'from_user__profile')
+        .order_by('-created_at')
+    )
+
+    items = []
+    for req in incoming:
+        sender = req.from_user
+        sender_profile = get_or_create_profile(sender)
+        items.append({
+            'id': req.id,
+            'username': sender.username,
+            'avatar_url': sender_profile.avatar.url if sender_profile.avatar else '',
+            'profile_url': reverse('perfil_usuario', args=[sender.username]),
+            'accept_url': reverse('respond_friend_request', args=[req.id, 'accept']),
+            'reject_url': reverse('respond_friend_request', args=[req.id, 'reject']),
+        })
+
+    friends_count = Friendship.objects.filter(
+        Q(from_user=request.user) | Q(to_user=request.user),
+        accepted=True,
+    ).count()
+
+    return JsonResponse({
+        'pending_count': len(items),
+        'incoming_requests': items,
+        'friends_count': friends_count,
+    })
+
+
 def _resolve_social_scope(user, scope_param):
     friends = list(get_user_friends(user))
     selected_group = None
@@ -358,28 +406,32 @@ def _resolve_social_scope(user, scope_param):
         users = list(selected_group.members.select_related('profile').order_by('username'))
         scope_key = f'group:{selected_group.id}'
         scope_title = selected_group.name
+        min_date = timezone.localtime(selected_group.created_at).date()
     else:
         users = [user] + [f for f in friends if f.id != user.id]
         scope_key = 'friends'
         scope_title = 'Todos mis amigos'
+        min_date = None
 
-    return users, scope_key, scope_title, selected_group
+    return users, scope_key, scope_title, selected_group, min_date
 
 
 @login_required
 def social(request):
     profile = get_or_create_profile(request.user)
     today_iso = timezone.localdate().strftime('%Y-%m-%d')
-    target_date = _parse_date(request.GET.get('date'))
     log_type = request.GET.get('type', Log.LogType.POOP)
     if log_type not in (Log.LogType.POOP, Log.LogType.PEE):
         log_type = Log.LogType.POOP
 
     scope_param = request.GET.get('scope', 'friends')
-    scope_users, scope_key, scope_title, selected_group = _resolve_social_scope(
+    scope_users, scope_key, scope_title, selected_group, min_date = _resolve_social_scope(
         request.user,
         scope_param,
     )
+
+    target_date = _parse_date(request.GET.get('date'), min_date=min_date)
+    min_date_iso = min_date.strftime('%Y-%m-%d') if min_date else ''
 
     chart_data = get_daily_slime_chart_data(scope_users, target_date, log_type)
 
@@ -402,6 +454,7 @@ def social(request):
             'chart_data_json': json.dumps(chart_data),
             'target_date': target_date.strftime('%Y-%m-%d'),
             'today_iso': today_iso,
+            'min_date': min_date_iso,
             'log_type': log_type,
             'scope_key': scope_key,
             'scope_title': scope_title,
@@ -419,22 +472,25 @@ def social(request):
 @login_required
 def social_chart_api(request):
     today_iso = timezone.localdate().strftime('%Y-%m-%d')
-    target_date = _parse_date(request.GET.get('date'))
     log_type = request.GET.get('type', Log.LogType.POOP)
     if log_type not in (Log.LogType.POOP, Log.LogType.PEE):
         log_type = Log.LogType.POOP
 
     scope_param = request.GET.get('scope', 'friends')
-    scope_users, scope_key, scope_title, selected_group = _resolve_social_scope(
+    scope_users, scope_key, scope_title, selected_group, min_date = _resolve_social_scope(
         request.user,
         scope_param,
     )
+
+    target_date = _parse_date(request.GET.get('date'), min_date=min_date)
+    min_date_iso = min_date.strftime('%Y-%m-%d') if min_date else ''
 
     chart_data = get_daily_slime_chart_data(scope_users, target_date, log_type)
     chart_data['scope'] = scope_key
     chart_data['scope_title'] = scope_title
     chart_data['group_code'] = selected_group.code if selected_group else ''
     chart_data['today'] = today_iso
+    chart_data['min_date'] = min_date_iso
 
     return JsonResponse(chart_data)
 

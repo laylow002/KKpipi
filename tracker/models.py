@@ -119,6 +119,11 @@ class Log(models.Model):
         choices=LogType.choices,
         db_index=True,
     )
+    is_combo = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Marca si este registro disparó un COMBO para reiniciar el cooldown',
+    )
     created_at = models.DateTimeField(
         default=timezone.now,
         db_index=True,

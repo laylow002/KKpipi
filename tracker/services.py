@@ -1,12 +1,16 @@
 import colorsys
+import io
 import random
+import secrets
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image, ImageOps
 
 from .models import Achievement, Friendship, Log, Profile, UserAchievement
 
@@ -23,6 +27,35 @@ FALLBACK_PALETTE = [
 def get_or_create_profile(user):
     profile, _ = Profile.objects.get_or_create(user=user)
     return profile
+
+
+def process_avatar_image(uploaded_file, user_id):
+    """
+    Corrige la orientación EXIF de fotos de móvil, recorta en cuadrado 512x512,
+    convierte a JPEG ligero y asigna un nombre limpio sin espacios ni caracteres raros.
+    """
+    token = secrets.token_hex(6)
+    filename = f'avatar_{user_id}_{token}.jpg'
+
+    try:
+        uploaded_file.seek(0)
+        with Image.open(uploaded_file) as img:
+            img = ImageOps.exif_transpose(img)
+            if img.mode in ('RGBA', 'LA', 'P'):
+                background = Image.new('RGB', img.size, (19, 14, 32))
+                converted = img.convert('RGBA')
+                background.paste(converted, mask=converted.split()[-1])
+                img = background
+            elif img.mode != 'RGB':
+                img = img.convert('RGB')
+
+            img = ImageOps.fit(img, (512, 512), Image.Resampling.LANCZOS)
+            buffer = io.BytesIO()
+            img.save(buffer, format='JPEG', quality=86, optimize=True)
+            return ContentFile(buffer.getvalue(), name=filename)
+    except Exception:
+        uploaded_file.seek(0)
+        return uploaded_file
 
 
 def get_time_slot(hour):
@@ -182,17 +215,46 @@ def get_user_metrics(user, log_type=None):
 
 
 def check_combo(user, log):
-    """Devuelve True si el usuario registró el otro tipo (Poop <-> Pee) en los últimos 5 minutos."""
+    """
+    Activa COMBO solo si existe un registro del tipo contrario en los últimos 5 min
+    y posterior al último COMBO, reiniciando el cooldown para que pee -> poop -> pee
+    no vuelva a saltar en el segundo pee.
+    """
     opposite_type = (
         Log.LogType.PEE if log.log_type == Log.LogType.POOP else Log.LogType.POOP
     )
     window_start = log.created_at - timedelta(minutes=5)
-    return Log.objects.filter(
-        user=user,
-        log_type=opposite_type,
-        created_at__gte=window_start,
-        created_at__lte=log.created_at,
-    ).exists()
+
+    last_combo = (
+        Log.objects.filter(
+            user=user,
+            is_combo=True,
+            created_at__lte=log.created_at,
+        )
+        .exclude(id=log.id)
+        .order_by('-created_at')
+        .first()
+    )
+
+    qs = (
+        Log.objects.filter(
+            user=user,
+            log_type=opposite_type,
+            created_at__gte=window_start,
+            created_at__lte=log.created_at,
+        )
+        .exclude(id=log.id)
+    )
+
+    if last_combo:
+        qs = qs.filter(created_at__gt=last_combo.created_at)
+
+    if qs.exists():
+        log.is_combo = True
+        log.save(update_fields=['is_combo'])
+        return True
+
+    return False
 
 
 def get_daily_slime_chart_data(users, target_date, log_type):

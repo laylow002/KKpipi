@@ -11,7 +11,11 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'tracker/css/styles.css' %}">
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="{% block body_class %}{% endblock %}"
+      {% if request.user.is_authenticated %}
+      data-notif-url="{% url 'notifications_api' %}"
+      data-csrf="{{ csrf_token }}"
+      {% endif %}>
     {% if request.user.is_authenticated %}
     <header class="topbar">
         <div class="topbar-inner">
@@ -24,11 +28,11 @@
                 <a href="{% url 'inicio' %}" class="nav-pill {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}">
                     Panel
                 </a>
-                <a href="{% url 'social' %}" class="nav-pill {% if request.resolver_match.url_name == 'social' %}active{% endif %}">
+                <a href="{% url 'social' %}" class="nav-pill {% if request.resolver_match.url_name == 'social' %}active{% endif %}" id="navSocialLink">
                     Amigos y Grupos
-                    {% if pending_requests_count %}
-                        <span class="nav-badge">{{ pending_requests_count }}</span>
-                    {% endif %}
+                    <span class="nav-badge {% if not pending_requests_count %}hidden{% endif %}" id="navNotifBadge">
+                        {{ pending_requests_count|default:0 }}
+                    </span>
                 </a>
             </nav>
 

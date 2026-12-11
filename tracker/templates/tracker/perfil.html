@@ -122,7 +122,6 @@
                     </div>
                     <div class="ach-info">
                         <strong>{{ item.achievement.title }}</strong>
-                        <small>{{ item.achievement.description }}</small>
                     </div>
                 </div>
                 {% else %}
@@ -133,7 +132,7 @@
         </div>
     </section>
 
-    <!-- Edición privada a ancho completo (mismo tamaño que Mejores logros) -->
+    <!-- Edición privada a ancho completo -->
     {% if is_own_profile %}
     <article class="bento-card spotlight-card">
         <div class="card-head">

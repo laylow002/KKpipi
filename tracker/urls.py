@@ -29,4 +29,5 @@ urlpatterns = [
     path('api/log/', views.create_log_api, name='create_log_api'),
     path('api/log/<int:log_id>/delete/', views.delete_log_api, name='delete_log_api'),
     path('api/social-chart/', views.social_chart_api, name='social_chart_api'),
+    path('api/notifications/', views.notifications_api, name='notifications_api'),
 ]
