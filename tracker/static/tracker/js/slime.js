@@ -2,9 +2,10 @@
     'use strict';
 
     // =========================================================
-    // 1. Sintetizador de sonidos (Poop, Pee, Combo y Logro Mario)
+    // 1. Sintetizador de sonidos (Carga, Poop, Pee, Combo, Logro)
     // =========================================================
     let audioCtx = null;
+    let activeCharge = null;
 
     function unlockAudio() {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -34,13 +35,115 @@
         return curve;
     }
 
+    // Sonido de carga al mantener pulsado 2 segundos
+    function stopChargeSound(aborted = false) {
+        if (!activeCharge) return;
+        const { ctx, masterGain, oscs, mainOsc } = activeCharge;
+        activeCharge = null;
+
+        try {
+            const now = ctx.currentTime;
+            masterGain.gain.cancelScheduledValues(now);
+            masterGain.gain.setValueAtTime(Math.max(masterGain.gain.value, 0.001), now);
+
+            if (aborted && mainOsc) {
+                // Pequeña caída rápida si sueltas antes de completar
+                mainOsc.frequency.cancelScheduledValues(now);
+                mainOsc.frequency.setValueAtTime(Math.max(mainOsc.frequency.value, 60), now);
+                mainOsc.frequency.exponentialRampToValueAtTime(45, now + 0.09);
+                masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+            } else {
+                masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+            }
+
+            oscs.forEach((o) => {
+                try {
+                    o.stop(now + 0.11);
+                } catch (_) {}
+            });
+        } catch (_) {}
+    }
+
+    function startChargeSound(logType, durationMs = 2000) {
+        stopChargeSound(false);
+        const ctx = unlockAudio();
+        if (!ctx) return;
+
+        const t = ctx.currentTime;
+        const dur = durationMs / 1000;
+        const isPoop = logType === 'poop';
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(0.001, t);
+        masterGain.gain.linearRampToValueAtTime(isPoop ? 0.14 : 0.11, t + 0.12);
+        masterGain.gain.linearRampToValueAtTime(isPoop ? 0.24 : 0.2, t + dur);
+
+        const mainOsc = ctx.createOscillator();
+        const subOsc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+
+        if (isPoop) {
+            // Carga grave con presión creciente
+            mainOsc.type = 'sawtooth';
+            mainOsc.frequency.setValueAtTime(88, t);
+            mainOsc.frequency.exponentialRampToValueAtTime(295, t + dur);
+
+            subOsc.type = 'triangle';
+            subOsc.frequency.setValueAtTime(44, t);
+            subOsc.frequency.exponentialRampToValueAtTime(148, t + dur);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(210, t);
+            filter.frequency.exponentialRampToValueAtTime(1250, t + dur);
+            filter.Q.value = 3.2;
+        } else {
+            // Carga líquida brillante subiendo de tono
+            mainOsc.type = 'sine';
+            mainOsc.frequency.setValueAtTime(250, t);
+            mainOsc.frequency.exponentialRampToValueAtTime(860, t + dur);
+
+            subOsc.type = 'triangle';
+            subOsc.frequency.setValueAtTime(375, t);
+            subOsc.frequency.exponentialRampToValueAtTime(1290, t + dur);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(750, t);
+            filter.frequency.exponentialRampToValueAtTime(3200, t + dur);
+            filter.Q.value = 2.0;
+        }
+
+        // Pulso que se acelera conforme se acerca al 100%
+        const pulseLfo = ctx.createOscillator();
+        const pulseDepth = ctx.createGain();
+        pulseLfo.type = 'sine';
+        pulseLfo.frequency.setValueAtTime(4, t);
+        pulseLfo.frequency.exponentialRampToValueAtTime(18, t + dur);
+        pulseDepth.gain.setValueAtTime(0.045, t);
+
+        const subGain = ctx.createGain();
+        subGain.gain.setValueAtTime(isPoop ? 0.65 : 0.3, t);
+
+        mainOsc.connect(filter);
+        subOsc.connect(subGain).connect(filter);
+        filter.connect(masterGain).connect(ctx.destination);
+
+        pulseLfo.connect(pulseDepth).connect(masterGain.gain);
+
+        const oscs = [mainOsc, subOsc, pulseLfo];
+        oscs.forEach((o) => {
+            o.start(t);
+            o.stop(t + dur + 0.15);
+        });
+
+        activeCharge = { ctx, masterGain, oscs, mainOsc };
+    }
+
     // 💩 Poop: pedo vibratorio (prrrbt) + plop al agua con chapoteo
     function playPoopSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
         const t = ctx.currentTime;
 
-        // --- Parte 1: Pedo (0.00s - 0.34s) ---
         const fartOsc = ctx.createOscillator();
         const fartSub = ctx.createOscillator();
         const flutterLfo = ctx.createOscillator();
@@ -55,7 +158,6 @@
         fartSub.frequency.setValueAtTime(62, t);
         fartSub.frequency.exponentialRampToValueAtTime(38, t + 0.34);
 
-        // Vibración rápida tipo "prrrrrbt"
         flutterLfo.type = 'sine';
         flutterLfo.frequency.setValueAtTime(29, t);
         flutterLfo.frequency.linearRampToValueAtTime(19, t + 0.34);
@@ -89,7 +191,6 @@
         fartSub.stop(t + 0.37);
         flutterLfo.stop(t + 0.37);
 
-        // Un poquito de aire rasposo acompañando el pedo
         const puff = ctx.createBufferSource();
         puff.buffer = createNoiseBuffer(ctx, 0.3);
         const puffFilter = ctx.createBiquadFilter();
@@ -102,7 +203,6 @@
         puff.connect(puffFilter).connect(puffGain).connect(ctx.destination);
         puff.start(t + 0.01);
 
-        // --- Parte 2: Plop al agua + chapoteo (0.30s - 0.62s) ---
         const plopT = t + 0.3;
         const plopOsc = ctx.createOscillator();
         const plopGain = ctx.createGain();
@@ -138,7 +238,6 @@
         const t = ctx.currentTime;
         const dur = 0.82;
 
-        // Chorro principal (ruido filtrado en 2 bandas líquidas)
         const stream = ctx.createBufferSource();
         stream.buffer = createNoiseBuffer(ctx, dur);
 
@@ -154,7 +253,6 @@
         bandMid.frequency.setValueAtTime(820, t);
         bandMid.Q.value = 4.2;
 
-        // Modulación suave del agua agitándose
         const waterLfo = ctx.createOscillator();
         const waterLfoGain = ctx.createGain();
         waterLfo.frequency.setValueAtTime(14, t);
@@ -175,7 +273,6 @@
         waterLfo.start(t);
         waterLfo.stop(t + dur);
 
-        // Burbujitas y gotas rápidas sobre el agua
         const bubbles = [0.06, 0.14, 0.23, 0.34, 0.45, 0.57, 0.69];
         bubbles.forEach((offset, idx) => {
             const osc = ctx.createOscillator();
@@ -193,16 +290,14 @@
         });
     }
 
-    // 🔥 COMBO: pedo rápido + chorro + golpe arcade victorioso
+    // 🔥 COMBO: pedo rápido + chorro + fanfarria arcade
     function playComboSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
         const t = ctx.currentTime;
 
-        // Mini pedo + plop de entrada
         playPoopSound();
 
-        // Chorro rápido superpuesto
         const splash = ctx.createBufferSource();
         splash.buffer = createNoiseBuffer(ctx, 0.5);
         const sFilter = ctx.createBiquadFilter();
@@ -216,7 +311,6 @@
         splash.connect(sFilter).connect(sGain).connect(ctx.destination);
         splash.start(t + 0.15);
 
-        // Fanfarria arcade COMBO
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
             const osc = ctx.createOscillator();
@@ -244,12 +338,11 @@
         if (!ctx) return;
         const t = ctx.currentTime;
 
-        // 3 notas rápidas ascendentes + nota final larga brillante ("pi-pi-pi-puuu!")
         const melody = [
-            { freq: 783.99, start: 0.0, dur: 0.085, vol: 0.18 },   // G5 (pi)
-            { freq: 987.77, start: 0.09, dur: 0.085, vol: 0.18 },  // B5 (pi)
-            { freq: 1174.66, start: 0.18, dur: 0.085, vol: 0.19 }, // D6 (pi)
-            { freq: 1567.98, start: 0.27, dur: 0.48, vol: 0.21 },  // G6 (puuu!)
+            { freq: 783.99, start: 0.0, dur: 0.085, vol: 0.18 },
+            { freq: 987.77, start: 0.09, dur: 0.085, vol: 0.18 },
+            { freq: 1174.66, start: 0.18, dur: 0.085, vol: 0.19 },
+            { freq: 1567.98, start: 0.27, dur: 0.48, vol: 0.21 },
         ];
 
         const masterFilter = ctx.createBiquadFilter();
@@ -276,7 +369,6 @@
             osc.start(t + n.start);
             osc.stop(t + n.start + n.dur + 0.02);
 
-            // Brillo armónico suave en el "puuu!" final
             if (idx === melody.length - 1) {
                 const sub = ctx.createOscillator();
                 const subG = ctx.createGain();
@@ -457,7 +549,6 @@
         const cx = vw / 2;
         const cy = vh / 2;
 
-        // 1) Explosión radial de cacas gigantes y pegotes marrones
         for (let i = 0; i < 22; i++) {
             const isEmoji = i < 14;
             const p = document.createElement('div');
@@ -496,7 +587,6 @@
             }
         }
 
-        // 2) Chorros y gotas de meado disparados desde las esquinas inferiores
         for (let j = 0; j < 26; j++) {
             const stream = document.createElement('div');
             stream.className = j % 3 === 0 ? 'fx-pee-drop' : 'fx-pee-stream';
@@ -736,18 +826,23 @@
             }
         }
 
-        // Mantener pulsado 2 segundos
+        // Mantener pulsado 2 segundos con sonido de carga
         const HOLD_DURATION_MS = 2000;
         document.querySelectorAll('[data-hold-log]').forEach((btn) => {
             const logType = btn.dataset.holdLog;
             let rafId = null;
             let startTime = 0;
             let completed = false;
+            let isHolding = false;
 
-            function resetHold() {
+            function resetHold(aborted = false) {
                 if (rafId) {
                     cancelAnimationFrame(rafId);
                     rafId = null;
+                }
+                if (isHolding) {
+                    stopChargeSound(aborted);
+                    isHolding = false;
                 }
                 btn.classList.remove('is-holding');
                 btn.style.setProperty('--hold-pct', '0%');
@@ -760,7 +855,7 @@
 
                 if (progress >= 1) {
                     completed = true;
-                    resetHold();
+                    resetHold(false);
                     submitLog(btn, logType);
                     return;
                 }
@@ -772,14 +867,16 @@
                 if (e.button !== undefined && e.button !== 0) return;
                 unlockAudio();
                 completed = false;
+                isHolding = true;
                 startTime = performance.now();
                 btn.classList.add('is-holding');
+                startChargeSound(logType, HOLD_DURATION_MS);
                 if (navigator.vibrate) navigator.vibrate(12);
                 rafId = requestAnimationFrame(step);
             }
 
             function cancelHold() {
-                if (!completed) resetHold();
+                if (!completed && isHolding) resetHold(true);
             }
 
             btn.addEventListener('pointerdown', startHold);
@@ -788,6 +885,8 @@
             btn.addEventListener('pointercancel', cancelHold);
             btn.addEventListener('contextmenu', (e) => e.preventDefault());
         });
+
+        window.addEventListener('blur', () => stopChargeSound(true));
 
         function prependRecentLog(log) {
             const list = document.getElementById('recentLogsList');
