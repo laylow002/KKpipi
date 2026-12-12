@@ -1066,7 +1066,7 @@
     }
 
     // =========================================================
-    // 7. Pantalla Principal: 3 botones, Desplegable Poop, Gráfica 24h (Poop/Pee) y Logros
+    // 7. Pantalla Principal (Trono): Métricas Poop/Pee/Wash + Horarios fija
     // =========================================================
     const dashboardRoot = document.getElementById('dashboardRoot');
     if (dashboardRoot) {
@@ -1074,7 +1074,7 @@
         const logUrl = dashboardRoot.dataset.logUrl;
         let canPublishTale = dashboardRoot.dataset.canPublishTale === 'true';
         let metricsStore = JSON.parse(document.getElementById('metricsData').textContent);
-        let currentMode = 'all';
+        let currentMode = 'poop';
         let selectedHour = null;
 
         const rateDrawer = document.getElementById('poopRateDrawer');
@@ -1098,7 +1098,7 @@
 
         function getCountdownToNextMonday() {
             const now = new Date();
-            const day = now.getDay(); // 0=Dom, 1=Lun, ..., 6=Sáb
+            const day = now.getDay();
             const daysUntilMonday = day === 0 ? 1 : (8 - day);
             const nextMonday = new Date(
                 now.getFullYear(),
@@ -1263,7 +1263,7 @@
                     closePoopRateDrawer();
                     showToast(
                         data.published_tale ? 'Toilet Tale publicado' : 'Valoración guardada',
-                        data.published_tale ? 'Ya aparece en tu perfil y en el feed anónimo.' : '',
+                        data.published_tale ? 'Ya aparece en el feed anónimo.' : '',
                         Boolean(data.published_tale),
                         'success'
                     );
@@ -1311,8 +1311,8 @@
             if (washPill) washPill.classList.toggle('is-lit', washStreak > 0);
         }
 
-        // Gráfica 24h: estrictamente Poop y Pee (sin duchas)
-        function updateHourlyReadout(hour, mode) {
+        // Gráfica 24h fija: siempre muestra Poop vs Pee y NO cambia con el selector de métricas
+        function updateHourlyReadout(hour) {
             const hoverLabel = document.getElementById('hourlyHoverLabel');
             if (!hoverLabel) return;
 
@@ -1332,38 +1332,15 @@
             const pPct = hourTotal > 0 ? Math.round((p / hourTotal) * 100) : 0;
             const wPct = hourTotal > 0 ? 100 - pPct : 0;
 
-            if (mode === 'poop') {
-                hoverLabel.innerHTML = `
-                    <span class="hl-hour">${hh}:00 – ${hh}:59</span>
-                    <span class="hl-poop">💩 ${p} <span class="hl-pct">(${pPct}%)</span></span>
-                `;
-            } else if (mode === 'pee') {
-                hoverLabel.innerHTML = `
-                    <span class="hl-hour">${hh}:00 – ${hh}:59</span>
-                    <span class="hl-pee">💧 ${w} <span class="hl-pct">(${wPct}%)</span></span>
-                `;
-            } else {
-                hoverLabel.innerHTML = `
-                    <span class="hl-hour">${hh}:00 – ${hh}:59</span>
-                    <span class="hl-poop">💩 ${p} <span class="hl-pct">(${pPct}%)</span></span>
-                    <span class="hl-pee">💧 ${w} <span class="hl-pct">(${wPct}%)</span></span>
-                `;
-            }
+            hoverLabel.innerHTML = `
+                <span class="hl-hour">${hh}:00 – ${hh}:59</span>
+                <span class="hl-poop">💩 ${p} <span class="hl-pct">(${pPct}%)</span></span>
+                <span class="hl-pee">💧 ${w} <span class="hl-pct">(${wPct}%)</span></span>
+            `;
         }
 
-        function renderHourlyChart(mode) {
-            const hourlyCard = document.querySelector('.hourly-card');
-            const recentCard = document.querySelector('.recent-card');
+        function renderHourlyChart() {
             const container = document.getElementById('hourlyChart');
-
-            if (mode === 'wash') {
-                if (hourlyCard) hourlyCard.classList.add('hidden');
-                if (recentCard) recentCard.style.gridColumn = '1 / -1';
-                return;
-            }
-
-            if (hourlyCard) hourlyCard.classList.remove('hidden');
-            if (recentCard) recentCard.style.gridColumn = '';
             if (!container) return;
 
             const poopCounts = metricsStore.poop?.hourly_counts || Array(24).fill(0);
@@ -1373,11 +1350,7 @@
                 let peak = null;
                 let maxSum = 0;
                 for (let h = 0; h < 24; h++) {
-                    const val = mode === 'poop'
-                        ? Number(poopCounts[h] || 0)
-                        : mode === 'pee'
-                            ? Number(peeCounts[h] || 0)
-                            : Number(poopCounts[h] || 0) + Number(peeCounts[h] || 0);
+                    const val = Number(poopCounts[h] || 0) + Number(peeCounts[h] || 0);
                     if (val > maxSum) {
                         maxSum = val;
                         peak = h;
@@ -1398,14 +1371,8 @@
                 const wPct = hourTotal > 0 ? (w / hourTotal) * 100 : 0;
 
                 let segsHtml = '';
-                if (mode === 'all') {
-                    if (p > 0) segsHtml += `<div class="hour-seg hour-seg-poop" style="height: ${pPct.toFixed(2)}%"></div>`;
-                    if (w > 0) segsHtml += `<div class="hour-seg hour-seg-pee" style="height: ${wPct.toFixed(2)}%"></div>`;
-                } else if (mode === 'poop') {
-                    if (p > 0) segsHtml += `<div class="hour-seg hour-seg-poop" style="height: ${pPct.toFixed(2)}%"></div>`;
-                } else {
-                    if (w > 0) segsHtml += `<div class="hour-seg hour-seg-pee" style="height: ${wPct.toFixed(2)}%"></div>`;
-                }
+                if (p > 0) segsHtml += `<div class="hour-seg hour-seg-poop" style="height: ${pPct.toFixed(2)}%"></div>`;
+                if (w > 0) segsHtml += `<div class="hour-seg hour-seg-pee" style="height: ${wPct.toFixed(2)}%"></div>`;
 
                 const col = document.createElement('div');
                 col.className = `hour-col ${selectedHour === hour ? 'is-selected' : ''}`;
@@ -1419,15 +1386,15 @@
                     selectedHour = hour;
                     container.querySelectorAll('.hour-col.is-selected').forEach((c) => c.classList.remove('is-selected'));
                     col.classList.add('is-selected');
-                    updateHourlyReadout(hour, mode);
+                    updateHourlyReadout(hour);
                 };
 
-                col.addEventListener('pointerenter', () => updateHourlyReadout(hour, mode));
+                col.addEventListener('pointerenter', () => updateHourlyReadout(hour));
                 col.addEventListener('click', selectThisHour);
                 container.appendChild(col);
             }
 
-            updateHourlyReadout(selectedHour, mode);
+            updateHourlyReadout(selectedHour);
         }
 
         function renderMetrics(mode) {
@@ -1461,7 +1428,6 @@
             }
 
             updateStreakUI();
-            renderHourlyChart(mode);
         }
 
         document.querySelectorAll('[data-metric-mode]').forEach((btn) => {
@@ -1508,6 +1474,9 @@
                 metricsStore = data.metrics;
                 canPublishTale = Boolean(data.can_publish_tale);
                 renderMetrics(currentMode);
+                if (logType === 'poop' || logType === 'pee') {
+                    renderHourlyChart();
+                }
                 prependRecentLog(data.log);
 
                 if (logType === 'poop') {
@@ -1664,6 +1633,19 @@
                 triggerVibrate(12);
                 const url = btn.dataset.deleteUrl;
                 const li = btn.closest('.recent-item');
+                const pillEl = li ? li.querySelector('.recent-pill') : null;
+                const timeEl = li ? li.querySelector('.recent-time') : null;
+                const labelText = pillEl ? pillEl.textContent.replace(/\s+/g, ' ').trim() : 'este registro';
+                const timeText = timeEl ? ` (${timeEl.textContent.trim()})` : '';
+
+                const ok = await kkConfirm({
+                    title: 'Eliminar registro',
+                    text: `¿Seguro que quieres eliminar ${labelText}${timeText}?`,
+                    confirmText: 'Sí, eliminar',
+                    icon: 'warning',
+                });
+                if (!ok) return;
+
                 try {
                     const res = await fetch(url, {
                         method: 'POST',
@@ -1673,7 +1655,14 @@
                     if (data.ok) {
                         metricsStore = data.metrics;
                         renderMetrics(currentMode);
-                        li.remove();
+                        renderHourlyChart();
+                        if (li) li.remove();
+
+                        const list = document.getElementById('recentLogsList');
+                        if (list && !list.querySelector('.recent-item')) {
+                            list.innerHTML = '<li class="empty-note" id="emptyRecentNote">Sin registros hoy.</li>';
+                        }
+                        showToast('Registro eliminado', '', false, 'success');
                     }
                 } catch (e) {
                     showToast('Error', 'No se pudo eliminar el registro.', false, 'error');
@@ -1682,7 +1671,8 @@
         }
 
         document.querySelectorAll('.delete-log-btn').forEach(bindDeleteButton);
-        renderMetrics('all');
+        renderMetrics('poop');
+        renderHourlyChart();
     }
 
     // =========================================================
@@ -1865,7 +1855,7 @@
             if (weekLabelEl) {
                 weekLabelEl.classList.toggle('hidden', !isWeekly);
                 if (isWeekly && state.dateLabel) {
-                    weekLabelEl.textContent = `Sem. ${state.dateLabel}`;
+                    weekLabelEl.textContent = state.dateLabel;
                 }
             }
 
@@ -1996,7 +1986,7 @@
             const blockTypeClass = `is-${blockType}`;
 
             if (dateLabelEl) {
-                const labelTipo = blockType === 'wash' ? 'Wash (semana)' : blockType === 'pee' ? 'Pee' : 'Poop';
+                const labelTipo = blockType === 'wash' ? 'Wash' : blockType === 'pee' ? 'Pee' : 'Poop';
                 dateLabelEl.textContent = `${labelTipo} · ${data.date_label}`;
             }
 

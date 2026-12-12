@@ -302,7 +302,7 @@ def get_social_chart_data(users, target_date, log_type):
 
     if is_weekly:
         start_dt, end_dt, week_start, week_end = _local_week_bounds(target_date)
-        date_label = f'{week_start:%d/%m} – {week_end:%d/%m/%Y}'
+        date_label = f'{week_start:%d/%m/%Y} – {week_end:%d/%m/%Y}'
         week_start_iso = week_start.strftime('%Y-%m-%d')
         week_end_iso = week_end.strftime('%Y-%m-%d')
     else:

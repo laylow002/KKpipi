@@ -1,6 +1,7 @@
 {% extends 'tracker/base.html' %}
 
 {% block title %}{{ viewed_user.username }} · KKππ{% endblock %}
+{% block body_class %}page-profile{% endblock %}
 
 {% block content %}
 <section class="profile-layout">
@@ -176,74 +177,6 @@
             </div>
             {% endfor %}
         </div>
-    </section>
-
-    <!-- Sección de Toilet Tales del usuario en forma de cards -->
-    <section class="bento-card profile-tales-section spotlight-card">
-        <div class="card-head">
-            <h2>Toilet Tales ({{ user_tales|length }})</h2>
-        </div>
-
-        {% if user_tales %}
-        <div class="tales-grid" id="profileTalesGrid">
-            {% for tale in user_tales %}
-            <article class="tale-card" data-tale-id="{{ tale.id }}">
-                {% if tale.satisfaction_emoji or tale.location %}
-                <div class="tale-card-top tale-emoji-bar">
-                    {% if tale.satisfaction_emoji %}
-                    <span class="tale-emoji-icon" aria-hidden="true">{{ tale.satisfaction_emoji }}</span>
-                    {% endif %}
-                    {% if tale.location == 'home' %}
-                    <span class="tale-emoji-icon" title="En casa" aria-label="En casa">🏠</span>
-                    {% elif tale.location == 'away' %}
-                    <span class="tale-emoji-icon" title="Fuera de casa" aria-label="Fuera de casa">🌍</span>
-                    {% endif %}
-                </div>
-                {% endif %}
-
-                <p class="tale-content">{{ tale.content }}</p>
-
-                <div class="tale-card-foot tale-x-foot">
-                    {% if tale.is_own %}
-                    <span class="tale-x-static mono">
-                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                        <span>{{ tale.likes_count }}</span>
-                    </span>
-                    <button type="button"
-                            class="btn-danger-ghost btn-xs js-delete-tale"
-                            data-delete-url="{{ tale.delete_url }}">
-                        Eliminar
-                    </button>
-                    {% else %}
-                    <button type="button"
-                            class="tale-x-btn tale-x-like js-tale-like {% if tale.is_liked %}is-active{% endif %}"
-                            data-like-url="{{ tale.like_url }}"
-                            data-update-profile-likes="true"
-                            aria-label="Me gusta">
-                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                        <span class="mono js-like-count">{{ tale.likes_count }}</span>
-                    </button>
-
-                    <button type="button"
-                            class="tale-x-btn tale-x-save js-tale-save {% if tale.is_saved %}is-active{% endif %}"
-                            data-save-url="{{ tale.save_url }}"
-                            aria-label="Guardar">
-                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/>
-                        </svg>
-                    </button>
-                    {% endif %}
-                </div>
-            </article>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty-note">Todavía no hay Toilet Tales publicados.</div>
-        {% endif %}
     </section>
 
     <!-- Edición privada a ancho completo -->

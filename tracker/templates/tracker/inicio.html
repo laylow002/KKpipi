@@ -130,15 +130,14 @@
         </div>
     </section>
 
-    <!-- Filtro de métricas -->
+    <!-- Filtro de métricas (solo Poop, Pee y Wash con emojis) -->
     <section class="section-bar">
         <h2>Métricas</h2>
 
-        <div class="segmented-control metric-seg metric-seg-4" id="metricFilter">
-            <button type="button" class="seg-btn active" data-metric-mode="all">Todo</button>
-            <button type="button" class="seg-btn" data-metric-mode="poop">Poop</button>
-            <button type="button" class="seg-btn" data-metric-mode="pee">Pee</button>
-            <button type="button" class="seg-btn" data-metric-mode="wash">Wash</button>
+        <div class="segmented-control metric-seg metric-seg-3" id="metricFilter">
+            <button type="button" class="seg-btn active" data-metric-mode="poop">💩 Poop</button>
+            <button type="button" class="seg-btn" data-metric-mode="pee">💧 Pee</button>
+            <button type="button" class="seg-btn" data-metric-mode="wash">🚿 Wash</button>
         </div>
     </section>
 
@@ -146,34 +145,34 @@
     <section class="bento-metrics">
         <article class="bento-card metric-card spotlight-card">
             <span class="metric-label">Hoy</span>
-            <div class="metric-value mono" data-metric-key="today">{{ metrics_all.today }}</div>
+            <div class="metric-value mono" data-metric-key="today">{{ metrics_poop.today }}</div>
         </article>
 
         <article class="bento-card metric-card spotlight-card">
             <span class="metric-label">Semana</span>
-            <div class="metric-value mono" data-metric-key="week">{{ metrics_all.week }}</div>
+            <div class="metric-value mono" data-metric-key="week">{{ metrics_poop.week }}</div>
         </article>
 
         <article class="bento-card metric-card spotlight-card">
             <span class="metric-label">Mes</span>
-            <div class="metric-value mono" data-metric-key="month">{{ metrics_all.month }}</div>
+            <div class="metric-value mono" data-metric-key="month">{{ metrics_poop.month }}</div>
         </article>
 
         <article class="bento-card metric-card spotlight-card">
             <span class="metric-label">Año</span>
-            <div class="metric-value mono" data-metric-key="year">{{ metrics_all.year }}</div>
+            <div class="metric-value mono" data-metric-key="year">{{ metrics_poop.year }}</div>
         </article>
 
         <article class="bento-card metric-card metric-card-featured spotlight-card">
             <span class="metric-label" id="avgMetricLabel">Media diaria</span>
-            <div class="metric-value mono accent-text" id="avgMetricValue" data-metric-key="daily_avg">{{ metrics_all.daily_avg }}</div>
+            <div class="metric-value mono accent-text" id="avgMetricValue" data-metric-key="daily_avg">{{ metrics_poop.daily_avg }}</div>
             <div class="metric-footer">
-                <span>Total: <strong class="mono" data-metric-key="total">{{ metrics_all.total }}</strong></span>
-                <span>Hora punta: <strong class="mono" id="peakHourValue">{% if metrics_all.peak_hour is not None %}{{ metrics_all.peak_hour|stringformat:"02d" }}:00{% else %}—{% endif %}</strong></span>
+                <span>Total: <strong class="mono" data-metric-key="total">{{ metrics_poop.total }}</strong></span>
+                <span>Hora punta: <strong class="mono" id="peakHourValue">{% if metrics_poop.peak_hour is not None %}{{ metrics_poop.peak_hour|stringformat:"02d" }}:00{% else %}—{% endif %}</strong></span>
             </div>
         </article>
 
-        <!-- Gráfica 24 horas en escala de % (solo Poop y Pee) -->
+        <!-- Gráfica 24 horas fija en escala de % (siempre Poop vs Pee) -->
         <article class="bento-card hourly-card spotlight-card">
             <div class="card-head hourly-head">
                 <h3>Horarios</h3>
