@@ -19,6 +19,14 @@ DEFAULT_COLORS = [
     '#F97316',
 ]
 
+SATISFACTION_EMOJIS = {
+    1: '😫',
+    2: '😕',
+    3: '😐',
+    4: '😌',
+    5: '🤩',
+}
+
 
 def generate_default_color():
     return random.choice(DEFAULT_COLORS)
@@ -108,6 +116,11 @@ class Log(models.Model):
     class LogType(models.TextChoices):
         POOP = 'poop', 'Poop'
         PEE = 'pee', 'Pee'
+        WASH = 'wash', 'Wash'
+
+    class Location(models.TextChoices):
+        HOME = 'home', 'En casa'
+        AWAY = 'away', 'Fuera de casa'
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -124,6 +137,17 @@ class Log(models.Model):
         db_index=True,
         help_text='Marca si este registro disparó un COMBO para reiniciar el cooldown',
     )
+    location = models.CharField(
+        max_length=10,
+        choices=Location.choices,
+        blank=True,
+        default='',
+    )
+    satisfaction = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        help_text='Nivel de satisfacción del 1 al 5 (solo Poop)',
+    )
     created_at = models.DateTimeField(
         default=timezone.now,
         db_index=True,
@@ -131,6 +155,10 @@ class Log(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+    @property
+    def satisfaction_emoji(self):
+        return SATISFACTION_EMOJIS.get(self.satisfaction, '')
 
     def __str__(self):
         local_dt = timezone.localtime(self.created_at)
@@ -140,7 +168,7 @@ class Log(models.Model):
 class Achievement(models.Model):
     class RuleType(models.TextChoices):
         COUNT = 'count', 'Total'
-        SAME_HOUR_STREAK = 'same_hour_streak', 'Racha por franja (6h)'
+        SLOT_COUNT = 'slot_count', 'Veces por franja (6h)'
 
     class TimeSlot(models.IntegerChoices):
         NIGHT = 0, '00:00 – 06:00'
@@ -163,7 +191,7 @@ class Achievement(models.Model):
         choices=TimeSlot.choices,
         blank=True,
         null=True,
-        help_text='Franja de 6h para logros in a row',
+        help_text='Franja de 6h para logros de horario',
     )
     threshold = models.PositiveIntegerField()
     icon = models.ImageField(
@@ -204,3 +232,94 @@ class UserAchievement(models.Model):
 
     def __str__(self):
         return f'{self.user.username} - {self.achievement.title}'
+
+
+class ToiletTale(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='toilet_tales',
+    )
+    log = models.OneToOneField(
+        Log,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='toilet_tale',
+    )
+    content = models.CharField(max_length=280)
+    location = models.CharField(
+        max_length=10,
+        choices=Log.Location.choices,
+        blank=True,
+        default='',
+    )
+    satisfaction = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+    )
+    created_at = models.DateTimeField(
+        default=timezone.now,
+        db_index=True,
+    )
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @property
+    def satisfaction_emoji(self):
+        return SATISFACTION_EMOJIS.get(self.satisfaction, '')
+
+    def __str__(self):
+        return f'{self.user.username}: {self.content[:40]}'
+
+
+class TaleLike(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='tale_likes',
+    )
+    tale = models.ForeignKey(
+        ToiletTale,
+        on_delete=models.CASCADE,
+        related_name='likes',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'tale'],
+                name='unique_tale_like',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.user.username} ♥ Tale #{self.tale_id}'
+
+
+class SavedTale(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='saved_tales',
+    )
+    tale = models.ForeignKey(
+        ToiletTale,
+        on_delete=models.CASCADE,
+        related_name='saves',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'tale'],
+                name='unique_saved_tale',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.user.username} guardó Tale #{self.tale_id}'

@@ -3,15 +3,23 @@ from django.core.management.base import BaseCommand
 from tracker.models import Achievement, Log
 
 
-# 20 logros (4 columnas x 5 filas, de arriba a abajo)
-COUNT_MILESTONES = [
+# 20 logros (4 columnas x 5 filas) para Poop y Pee
+POOP_PEE_COUNT_MILESTONES = [
     1, 5, 10, 25, 50,
     75, 100, 150, 200, 250,
     300, 400, 500, 750, 1000,
     1500, 2000, 3000, 5000, 10000,
 ]
 
-# 4 franjas de 6h (columnas) x 5 duraciones (filas) = 20 logros
+# 20 logros (4 columnas x 5 filas) para Wash (máximo 1500)
+WASH_COUNT_MILESTONES = [
+    1, 5, 10, 20, 30,
+    50, 75, 100, 150, 200,
+    250, 300, 400, 500, 600,
+    750, 900, 1000, 1250, 1500,
+]
+
+# 4 franjas de 6 horas (columnas) x 5 hitos (filas) = 20 logros
 TIME_SLOTS = [
     (Achievement.TimeSlot.NIGHT, '00:00 – 06:00'),
     (Achievement.TimeSlot.MORNING, '06:00 – 12:00'),
@@ -19,31 +27,27 @@ TIME_SLOTS = [
     (Achievement.TimeSlot.EVENING, '18:00 – 24:00'),
 ]
 
-STREAK_MILESTONES = [
-    (7, '1 semana', '1s'),
-    (30, '1 mes', '1m'),
-    (90, '3 meses', '3m'),
-    (180, '6 meses', '6m'),
-    (365, '1 año', '1a'),
-]
+POOP_PEE_SLOT_MILESTONES = [5, 25, 50, 100, 500]
+WASH_SLOT_MILESTONES = [1, 5, 10, 25, 50]
 
 
 class Command(BaseCommand):
-    help = 'Crea o actualiza los 80 logros (20 por apartado) de Poop, Pee, Poop in a row y Pee in a row.'
+    help = 'Crea o actualiza los 120 logros (Poop, Pee, Wash y sus 3 apartados por franja).'
 
     def handle(self, *args, **options):
         created_count = 0
         updated_count = 0
         valid_codes = set()
 
-        type_labels = {
-            Log.LogType.POOP: 'Poop',
-            Log.LogType.PEE: 'Pee',
-        }
+        configs = [
+            (Log.LogType.POOP, 'Poop', POOP_PEE_COUNT_MILESTONES, POOP_PEE_SLOT_MILESTONES),
+            (Log.LogType.PEE, 'Pee', POOP_PEE_COUNT_MILESTONES, POOP_PEE_SLOT_MILESTONES),
+            (Log.LogType.WASH, 'Wash', WASH_COUNT_MILESTONES, WASH_SLOT_MILESTONES),
+        ]
 
-        for log_type, label_name in type_labels.items():
-            # 1) Poop / Pee (20 logros de cantidad)
-            for n in COUNT_MILESTONES:
+        for log_type, label_name, count_list, slot_list in configs:
+            # 1) Logros totales (20 por tipo)
+            for n in count_list:
                 vez_label = 'vez' if n == 1 else 'veces'
                 code = f'{log_type}_count_{n}'
                 valid_codes.add(code)
@@ -66,13 +70,14 @@ class Command(BaseCommand):
                 else:
                     updated_count += 1
 
-            # 2) Poop in a row / Pee in a row (4 franjas de 6h x 5 duraciones)
+            # 2) Logros por franja horaria de 6h (4 x 5 = 20 por tipo)
             for slot_val, slot_label in TIME_SLOTS:
-                for days, streak_label, _short in STREAK_MILESTONES:
-                    code = f'{log_type}_slot{slot_val}_{days}d'
+                for n in slot_list:
+                    vez_label = 'vez' if n == 1 else 'veces'
+                    code = f'{log_type}_slot{slot_val}_count_{n}'
                     valid_codes.add(code)
-                    title = f'{label_name} · {streak_label}'
-                    description = f'Franja {slot_label} durante {streak_label}.'
+                    title = f'{label_name} × {n}'
+                    description = f'{n} {vez_label} en la franja {slot_label}.'
 
                     _, created = Achievement.objects.update_or_create(
                         code=code,
@@ -80,9 +85,9 @@ class Command(BaseCommand):
                             'title': title,
                             'description': description,
                             'log_type': log_type,
-                            'rule_type': Achievement.RuleType.SAME_HOUR_STREAK,
+                            'rule_type': Achievement.RuleType.SLOT_COUNT,
                             'time_slot': slot_val,
-                            'threshold': days,
+                            'threshold': n,
                         },
                     )
                     if created:
@@ -94,6 +99,6 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f'Logros listos (80 total). Creados: {created_count}, Actualizados: {updated_count}, Eliminados: {deleted_count}.'
+                f'Logros listos (120 total). Creados: {created_count}, Actualizados: {updated_count}, Eliminados: {deleted_count}.'
             )
         )

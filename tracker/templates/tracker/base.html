@@ -34,6 +34,9 @@
                         {{ pending_requests_count|default:0 }}
                     </span>
                 </a>
+                <a href="{% url 'toilet_tales' %}" class="nav-pill {% if request.resolver_match.url_name == 'toilet_tales' %}active{% endif %}">
+                    Toilet Tales
+                </a>
             </nav>
 
             <div class="topbar-actions">
@@ -55,9 +58,9 @@
     {% endif %}
 
     {% if messages %}
-    <div class="flash-stack" id="flashStack">
+    <div class="flash-stack hidden" id="flashStack">
         {% for message in messages %}
-            <div class="flash-msg flash-{{ message.tags|default:'info' }}">{{ message }}</div>
+            <div class="flash-msg" data-flash-tag="{{ message.tags|default:'info' }}">{{ message }}</div>
         {% endfor %}
     </div>
     {% endif %}
@@ -69,6 +72,85 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+    <script src="{% static 'tracker/js/slime.js' %}" defer></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}KKππ{% endblock %}</title>
+    <link rel="icon" type="image/jpeg" href="{% static 'tracker/img/logo.jpeg' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'tracker/css/styles.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}"
+      {% if request.user.is_authenticated %}
+      data-notif-url="{% url 'notifications_api' %}"
+      data-csrf="{{ csrf_token }}"
+      {% endif %}>
+    {% if request.user.is_authenticated %}
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="{% url 'inicio' %}" class="brand">
+                <img src="{% static 'tracker/img/logo.jpeg' %}" alt="KKππ" class="brand-logo" onerror="this.style.display='none'">
+                <span class="brand-name">KK<span>ππ</span></span>
+            </a>
+
+            <nav class="nav-pills" aria-label="Navegación principal">
+                <a href="{% url 'inicio' %}" class="nav-pill {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}">
+                    Panel
+                </a>
+                <a href="{% url 'social' %}" class="nav-pill {% if request.resolver_match.url_name == 'social' %}active{% endif %}" id="navSocialLink">
+                    Amigos y Grupos
+                    <span class="nav-badge {% if not pending_requests_count %}hidden{% endif %}" id="navNotifBadge">
+                        {{ pending_requests_count|default:0 }}
+                    </span>
+                </a>
+                <a href="{% url 'toilet_tales' %}" class="nav-pill {% if request.resolver_match.url_name == 'toilet_tales' %}active{% endif %}">
+                    Toilet Tales
+                </a>
+            </nav>
+
+            <div class="topbar-actions">
+                <a href="{% url 'perfil' %}"
+                   class="topbar-profile-btn {% if request.resolver_match.url_name == 'perfil' or request.resolver_match.url_name == 'perfil_usuario' %}active{% endif %}"
+                   title="Mi perfil">
+                    {% if profile and profile.avatar %}
+                        <img src="{{ profile.avatar.url }}" alt="{{ request.user.username }}" class="topbar-avatar">
+                    {% elif request.user.profile.avatar %}
+                        <img src="{{ request.user.profile.avatar.url }}" alt="{{ request.user.username }}" class="topbar-avatar">
+                    {% else %}
+                        <span class="topbar-avatar topbar-avatar-fallback">{{ request.user.username|slice:":1"|upper }}</span>
+                    {% endif %}
+                    <span class="topbar-username">{{ request.user.username }}</span>
+                </a>
+            </div>
+        </div>
+    </header>
+    {% endif %}
+
+    {% if messages %}
+    <div class="flash-stack hidden" id="flashStack">
+        {% for message in messages %}
+            <div class="flash-msg" data-flash-tag="{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+    <main class="page-shell">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
     <script src="{% static 'tracker/js/slime.js' %}" defer></script>
     {% block extra_js %}{% endblock %}
 </body>

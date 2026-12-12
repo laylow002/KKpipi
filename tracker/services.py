@@ -7,12 +7,22 @@ from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image, ImageOps
 
-from .models import Achievement, Friendship, Log, Profile, UserAchievement
+from .models import (
+    SATISFACTION_EMOJIS,
+    Achievement,
+    Friendship,
+    Log,
+    Profile,
+    SavedTale,
+    TaleLike,
+    ToiletTale,
+    UserAchievement,
+)
 
 User = get_user_model()
 
@@ -22,6 +32,13 @@ FALLBACK_PALETTE = [
     '#84CC16', '#14B8A6', '#6366F1', '#D946EF',
     '#F43F5E', '#0EA5E9', '#EAB308', '#22C55E',
 ]
+
+WEEKDAY_SHORT_ES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+
+LOCATION_LABELS = {
+    Log.Location.HOME: 'En casa',
+    Log.Location.AWAY: 'Fuera de casa',
+}
 
 
 def get_or_create_profile(user):
@@ -90,7 +107,7 @@ def _generate_random_vibrant_hex(used_colors):
 
 
 def resolve_user_colors(users):
-    """Asigna colores únicos a los usuarios para distinguir las columnas/leyenda en Social."""
+    """Asigna colores únicos a los usuarios para distinguir columnas/leyenda en Social."""
     users_list = list(users)
     color_groups = defaultdict(list)
 
@@ -136,6 +153,16 @@ def _local_day_bounds(target_date):
     return start_dt, end_dt
 
 
+def _local_week_bounds(target_date):
+    """Devuelve (start_dt, end_dt, week_start_date, week_end_date) de lunes a domingo."""
+    tz = timezone.get_current_timezone()
+    week_start = target_date - timedelta(days=target_date.weekday())
+    week_end = week_start + timedelta(days=6)
+    start_dt = timezone.make_aware(datetime.combine(week_start, time.min), tz)
+    end_dt = start_dt + timedelta(days=7)
+    return start_dt, end_dt, week_start, week_end
+
+
 def get_daily_streak(user, log_type=None):
     """Calcula la racha actual de días seguidos (si hoy aún no fichó, cuenta hasta ayer)."""
     qs = Log.objects.filter(user=user)
@@ -165,7 +192,7 @@ def get_daily_streak(user, log_type=None):
 
 
 def get_user_metrics(user, log_type=None):
-    """Calcula todas las métricas temporales, racha diaria y distribución 24h."""
+    """Calcula métricas temporales, media diaria, media semanal, racha y distribución 24h."""
     now = timezone.localtime(timezone.now())
     today = now.date()
     tz = timezone.get_current_timezone()
@@ -187,7 +214,10 @@ def get_user_metrics(user, log_type=None):
 
     joined_date = timezone.localtime(user.date_joined).date()
     days_active = max((today - joined_date).days + 1, 1)
+    weeks_active = max(days_active / 7.0, 1.0)
+
     daily_avg = round(total / days_active, 2)
+    weekly_avg = round(total / weeks_active, 2)
 
     hourly_counts = [0] * 24
     for dt in qs.values_list('created_at', flat=True):
@@ -207,6 +237,7 @@ def get_user_metrics(user, log_type=None):
         'year': count_year,
         'total': total,
         'daily_avg': daily_avg,
+        'weekly_avg': weekly_avg,
         'days_active': days_active,
         'hourly_counts': hourly_counts,
         'peak_hour': peak_hour,
@@ -216,10 +247,12 @@ def get_user_metrics(user, log_type=None):
 
 def check_combo(user, log):
     """
-    Activa COMBO solo si existe un registro del tipo contrario en los últimos 5 min
-    y posterior al último COMBO, reiniciando el cooldown para que pee -> poop -> pee
-    no vuelva a saltar en el segundo pee.
+    Activa COMBO solo para Poop <-> Pee (Wash no cuenta).
+    Exige un registro del tipo contrario en los últimos 5 min posterior al último COMBO.
     """
+    if log.log_type not in (Log.LogType.POOP, Log.LogType.PEE):
+        return False
+
     opposite_type = (
         Log.LogType.PEE if log.log_type == Log.LogType.POOP else Log.LogType.POOP
     )
@@ -257,11 +290,26 @@ def check_combo(user, log):
     return False
 
 
-def get_daily_slime_chart_data(users, target_date, log_type):
-    """Prepara los bloques apilados del día y la leyenda para la vista Social."""
+def get_social_chart_data(users, target_date, log_type):
+    """
+    Prepara los bloques apilados y la leyenda para la vista Social:
+    - Poop / Pee: vista diaria con hora exacta (y satisfacción/ubicación/tale para Poop).
+    - Wash: vista semanal (lunes a domingo) mostrando el día de la semana en cada bloque.
+    """
     users_list = list(users)
     color_map = resolve_user_colors(users_list)
-    start_dt, end_dt = _local_day_bounds(target_date)
+    is_weekly = log_type == Log.LogType.WASH
+
+    if is_weekly:
+        start_dt, end_dt, week_start, week_end = _local_week_bounds(target_date)
+        date_label = f'{week_start:%d/%m} – {week_end:%d/%m/%Y}'
+        week_start_iso = week_start.strftime('%Y-%m-%d')
+        week_end_iso = week_end.strftime('%Y-%m-%d')
+    else:
+        start_dt, end_dt = _local_day_bounds(target_date)
+        date_label = target_date.strftime('%d/%m/%Y')
+        week_start_iso = ''
+        week_end_iso = ''
 
     logs = (
         Log.objects.filter(
@@ -270,17 +318,34 @@ def get_daily_slime_chart_data(users, target_date, log_type):
             created_at__gte=start_dt,
             created_at__lt=end_dt,
         )
-        .select_related('user', 'user__profile')
+        .select_related('user', 'user__profile', 'toilet_tale')
         .order_by('created_at')
     )
 
     logs_by_user = defaultdict(list)
     for log in logs:
         local_dt = timezone.localtime(log.created_at)
+        exact_time = local_dt.strftime('%H:%M')
+        day_short = WEEKDAY_SHORT_ES[local_dt.weekday()]
+
+        tale_text = ''
+        try:
+            if log.toilet_tale:
+                tale_text = log.toilet_tale.content
+        except ToiletTale.DoesNotExist:
+            tale_text = ''
+
         logs_by_user[log.user_id].append({
             'id': log.id,
-            'time': local_dt.strftime('%H:%M'),
+            'time': day_short if is_weekly else exact_time,
+            'exact_time': exact_time,
+            'date_short': local_dt.strftime('%d/%m'),
             'hour': local_dt.hour,
+            'location': log.location or '',
+            'location_label': LOCATION_LABELS.get(log.location, ''),
+            'satisfaction': log.satisfaction,
+            'satisfaction_emoji': SATISFACTION_EMOJIS.get(log.satisfaction, ''),
+            'tale_text': tale_text,
         })
 
     columns = []
@@ -317,7 +382,10 @@ def get_daily_slime_chart_data(users, target_date, log_type):
 
     return {
         'date': target_date.strftime('%Y-%m-%d'),
-        'date_label': target_date.strftime('%d/%m/%Y'),
+        'date_label': date_label,
+        'is_weekly': is_weekly,
+        'week_start': week_start_iso,
+        'week_end': week_end_iso,
         'log_type': log_type,
         'columns': columns,
         'legend': legend,
@@ -326,9 +394,9 @@ def get_daily_slime_chart_data(users, target_date, log_type):
 
 def evaluate_achievements(user, log):
     """
-    Evalúa y desbloquea logros tras guardar un Log:
-    1. Poop / Pee: cantidad acumulada.
-    2. Poop in a row / Pee in a row: días seguidos en la misma franja de 6h.
+    Evalúa y desbloquea logros tras guardar un Log (Poop, Pee o Wash):
+    1. Total acumulado (Poop, Pee, Wash).
+    2. Veces acumuladas en la franja de 6h (Poop times, Pee times, Wash times).
     """
     log_type = log.log_type
     already_unlocked_ids = set(
@@ -337,7 +405,7 @@ def evaluate_achievements(user, log):
 
     newly_unlocked = []
 
-    # 1) Logros de cantidad acumulada
+    # 1) Logros de cantidad total
     total_count = Log.objects.filter(user=user, log_type=log_type).count()
     count_candidates = Achievement.objects.filter(
         log_type=log_type,
@@ -350,37 +418,22 @@ def evaluate_achievements(user, log):
         if created:
             newly_unlocked.append(ach)
 
-    # 2) Logros de racha por franja de 6 horas
-    target_local = timezone.localtime(log.created_at)
-    target_slot = get_time_slot(target_local.hour)
-    target_date = target_local.date()
+    # 2) Logros de cantidad acumulada dentro de la franja de 6 horas
+    target_slot = get_time_slot(timezone.localtime(log.created_at).hour)
 
-    matching_dates = set()
-    user_logs = Log.objects.filter(
-        user=user,
+    slot_count = 0
+    for dt in Log.objects.filter(user=user, log_type=log_type).values_list('created_at', flat=True):
+        if get_time_slot(timezone.localtime(dt).hour) == target_slot:
+            slot_count += 1
+
+    slot_candidates = Achievement.objects.filter(
         log_type=log_type,
-        created_at__lte=log.created_at,
-    ).values_list('created_at', flat=True)
-
-    for dt in user_logs:
-        local_dt = timezone.localtime(dt)
-        if get_time_slot(local_dt.hour) == target_slot:
-            matching_dates.add(local_dt.date())
-
-    streak_days = 0
-    cursor_day = target_date
-    while cursor_day in matching_dates:
-        streak_days += 1
-        cursor_day -= timedelta(days=1)
-
-    streak_candidates = Achievement.objects.filter(
-        log_type=log_type,
-        rule_type=Achievement.RuleType.SAME_HOUR_STREAK,
+        rule_type=Achievement.RuleType.SLOT_COUNT,
         time_slot=target_slot,
-        threshold__lte=streak_days,
+        threshold__lte=slot_count,
     ).exclude(id__in=already_unlocked_ids)
 
-    for ach in streak_candidates:
+    for ach in slot_candidates:
         _, created = UserAchievement.objects.get_or_create(user=user, achievement=ach)
         if created:
             newly_unlocked.append(ach)
@@ -389,12 +442,14 @@ def evaluate_achievements(user, log):
 
 
 def get_top_achievements_by_category(user):
-    """Devuelve el mayor logro conseguido por el usuario en cada uno de los 4 apartados."""
+    """Devuelve el mayor logro conseguido por el usuario en cada uno de los 6 apartados."""
     categories = [
         ('Poop', '💩', Log.LogType.POOP, Achievement.RuleType.COUNT),
         ('Pee', '💧', Log.LogType.PEE, Achievement.RuleType.COUNT),
-        ('Poop in a row', '💩', Log.LogType.POOP, Achievement.RuleType.SAME_HOUR_STREAK),
-        ('Pee in a row', '💧', Log.LogType.PEE, Achievement.RuleType.SAME_HOUR_STREAK),
+        ('Wash', '🚿', Log.LogType.WASH, Achievement.RuleType.COUNT),
+        ('Poop times', '💩', Log.LogType.POOP, Achievement.RuleType.SLOT_COUNT),
+        ('Pee times', '💧', Log.LogType.PEE, Achievement.RuleType.SLOT_COUNT),
+        ('Wash times', '🚿', Log.LogType.WASH, Achievement.RuleType.SLOT_COUNT),
     ]
 
     result = []
@@ -414,8 +469,77 @@ def get_top_achievements_by_category(user):
             'category': label,
             'emoji': emoji,
             'achievement': ach,
+            'slot_label': ach.get_time_slot_display() if (ach and ach.time_slot is not None) else '',
             'icon_url': ach.icon.url if (ach and ach.icon) else '',
             'unlocked_at': top_ua.unlocked_at if top_ua else None,
         })
+
+    return result
+
+
+# =========================================================
+# TOILET TALES: límite semanal, likes y serialización
+# =========================================================
+
+def can_publish_tale_this_week(user):
+    """Devuelve (can_publish: bool, next_reset_str: 'dd/mm/yyyy')."""
+    today = timezone.localdate()
+    start_dt, _end_dt, week_start, _week_end = _local_week_bounds(today)
+    next_monday = week_start + timedelta(days=7)
+    used = ToiletTale.objects.filter(user=user, created_at__gte=start_dt).exists()
+    return (not used), next_monday.strftime('%d/%m/%Y')
+
+
+def get_user_likes_received(user):
+    """Devuelve el total de likes recibidos por un usuario en todos sus Toilet Tales."""
+    return TaleLike.objects.filter(tale__user=user).count()
+
+
+def serialize_tales(tales_iterable, viewer, anonymous=False):
+    """Convierte una lista/QuerySet de ToiletTale a diccionarios listos para template o JSON."""
+    tales_list = list(tales_iterable)
+    if not tales_list:
+        return []
+
+    tale_ids = [t.id for t in tales_list]
+    liked_ids = set(
+        TaleLike.objects.filter(user=viewer, tale_id__in=tale_ids).values_list('tale_id', flat=True)
+    )
+    saved_ids = set(
+        SavedTale.objects.filter(user=viewer, tale_id__in=tale_ids).values_list('tale_id', flat=True)
+    )
+
+    counts_map = dict(
+        TaleLike.objects.filter(tale_id__in=tale_ids)
+        .values('tale_id')
+        .annotate(c=Count('id'))
+        .values_list('tale_id', 'c')
+    )
+
+    result = []
+    for tale in tales_list:
+        local_dt = timezone.localtime(tale.created_at)
+        item = {
+            'id': tale.id,
+            'content': tale.content,
+            'location': tale.location or '',
+            'location_label': LOCATION_LABELS.get(tale.location, ''),
+            'satisfaction': tale.satisfaction,
+            'satisfaction_emoji': SATISFACTION_EMOJIS.get(tale.satisfaction, ''),
+            'created_label': local_dt.strftime('%d/%m/%Y · %H:%M'),
+            'likes_count': counts_map.get(tale.id, 0),
+            'is_liked': tale.id in liked_ids,
+            'is_saved': tale.id in saved_ids,
+            'is_own': tale.user_id == viewer.id,
+            'like_url': reverse('toggle_tale_like_api', args=[tale.id]),
+            'save_url': reverse('toggle_tale_save_api', args=[tale.id]),
+            'delete_url': reverse('delete_tale_api', args=[tale.id]) if tale.user_id == viewer.id else '',
+        }
+        if not anonymous:
+            author_profile = get_or_create_profile(tale.user)
+            item['username'] = tale.user.username
+            item['profile_url'] = reverse('perfil_usuario', args=[tale.user.username])
+            item['avatar_url'] = author_profile.avatar.url if author_profile.avatar else ''
+        result.append(item)
 
     return result

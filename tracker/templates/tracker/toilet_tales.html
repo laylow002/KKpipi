@@ -1,0 +1,131 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Toilet Tales · KKππ{% endblock %}
+
+{% block content %}
+<div id="talesRoot"
+     data-random-url="{% url 'tales_random_api' %}"
+     data-csrf="{{ csrf_token }}">
+
+    <section class="tales-top-bar">
+        <div class="tales-head-left">
+            <h1>Toilet Tales</h1>
+            {% if can_publish_tale %}
+            <span class="chip tale-avail-chip">Disponible esta semana</span>
+            {% else %}
+            <span class="chip mono">Próximo disponible: {{ next_tale_date }}</span>
+            {% endif %}
+        </div>
+
+        <div class="tales-head-controls">
+            <div class="segmented-control" id="talesTabSwitch">
+                <button type="button" class="seg-btn {% if active_tab == 'explore' %}active{% endif %}" data-tales-tab="explore">
+                    Explorar
+                </button>
+                <button type="button" class="seg-btn {% if active_tab == 'saved' %}active{% endif %}" data-tales-tab="saved">
+                    Guardados (<span class="mono" id="savedTalesCount">{{ saved_tales|length }}</span>)
+                </button>
+            </div>
+
+            <button type="button" class="btn-primary btn-sm {% if active_tab != 'explore' %}hidden{% endif %}" id="shuffleTalesBtn">
+                🎲 Mezclar
+            </button>
+        </div>
+    </section>
+
+    <!-- Panel Explorar (anónimo random) -->
+    <section class="tales-panel {% if active_tab != 'explore' %}hidden{% endif %}" id="talesExplorePanel">
+        <div class="tales-grid" id="talesExploreGrid">
+            {% for tale in explore_tales %}
+            <article class="tale-card bento-card spotlight-card" data-tale-id="{{ tale.id }}">
+                <div class="tale-card-top">
+                    <div class="tale-badges">
+                        <span class="tale-anon-tag">Anónimo</span>
+                        {% if tale.satisfaction_emoji %}
+                        <span class="tale-sat-pill">{{ tale.satisfaction_emoji }}</span>
+                        {% endif %}
+                        {% if tale.location == 'home' %}
+                        <span class="tale-loc-pill">🏠 En casa</span>
+                        {% elif tale.location == 'away' %}
+                        <span class="tale-loc-pill">🌍 Fuera</span>
+                        {% endif %}
+                    </div>
+                    <span class="mono muted-text tale-date">{{ tale.created_label }}</span>
+                </div>
+
+                <p class="tale-content">{{ tale.content }}</p>
+
+                <div class="tale-card-foot">
+                    <button type="button"
+                            class="tale-action-btn js-tale-like {% if tale.is_liked %}is-active{% endif %}"
+                            data-like-url="{{ tale.like_url }}">
+                        <span>❤️</span>
+                        <span class="mono js-like-count">{{ tale.likes_count }}</span>
+                    </button>
+
+                    <button type="button"
+                            class="tale-action-btn js-tale-save {% if tale.is_saved %}is-active{% endif %}"
+                            data-save-url="{{ tale.save_url }}">
+                        <span class="js-save-label">{% if tale.is_saved %}🔖 Guardado{% else %}🔖 Guardar{% endif %}</span>
+                    </button>
+                </div>
+            </article>
+            {% empty %}
+            <div class="bento-card tales-empty-card">
+                <p class="empty-note">Todavía no hay Toilet Tales de otros usuarios. Cuando publiquen alguno tras un Poop aparecerá aquí de forma anónima.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Panel Guardados (anónimo) -->
+    <section class="tales-panel {% if active_tab != 'saved' %}hidden{% endif %}" id="talesSavedPanel">
+        <div class="tales-grid" id="talesSavedGrid">
+            {% for tale in saved_tales %}
+            <article class="tale-card bento-card spotlight-card" data-tale-id="{{ tale.id }}">
+                <div class="tale-card-top">
+                    <div class="tale-badges">
+                        <span class="tale-anon-tag">Anónimo</span>
+                        {% if tale.satisfaction_emoji %}
+                        <span class="tale-sat-pill">{{ tale.satisfaction_emoji }}</span>
+                        {% endif %}
+                        {% if tale.location == 'home' %}
+                        <span class="tale-loc-pill">🏠 En casa</span>
+                        {% elif tale.location == 'away' %}
+                        <span class="tale-loc-pill">🌍 Fuera</span>
+                        {% endif %}
+                    </div>
+                    <span class="mono muted-text tale-date">{{ tale.created_label }}</span>
+                </div>
+
+                <p class="tale-content">{{ tale.content }}</p>
+
+                <div class="tale-card-foot">
+                    {% if not tale.is_own %}
+                    <button type="button"
+                            class="tale-action-btn js-tale-like {% if tale.is_liked %}is-active{% endif %}"
+                            data-like-url="{{ tale.like_url }}">
+                        <span>❤️</span>
+                        <span class="mono js-like-count">{{ tale.likes_count }}</span>
+                    </button>
+                    {% else %}
+                    <span class="tale-stat-chip mono">❤️ {{ tale.likes_count }}</span>
+                    {% endif %}
+
+                    <button type="button"
+                            class="tale-action-btn js-tale-save is-active"
+                            data-save-url="{{ tale.save_url }}"
+                            data-remove-on-unsave="true">
+                        <span class="js-save-label">🔖 Guardado</span>
+                    </button>
+                </div>
+            </article>
+            {% empty %}
+            <div class="bento-card tales-empty-card" id="savedEmptyNote">
+                <p class="empty-note">Aún no has guardado ningún Toilet Tale.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

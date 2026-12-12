@@ -1,6 +1,16 @@
 from django.contrib import admin
 
-from .models import Achievement, Friendship, Group, Log, Profile, UserAchievement
+from .models import (
+    Achievement,
+    Friendship,
+    Group,
+    Log,
+    Profile,
+    SavedTale,
+    TaleLike,
+    ToiletTale,
+    UserAchievement,
+)
 
 
 @admin.register(Profile)
@@ -25,15 +35,15 @@ class GroupAdmin(admin.ModelAdmin):
 
 @admin.register(Log)
 class LogAdmin(admin.ModelAdmin):
-    list_display = ('user', 'log_type', 'created_at')
-    list_filter = ('log_type', 'created_at')
+    list_display = ('user', 'log_type', 'location', 'satisfaction', 'is_combo', 'created_at')
+    list_filter = ('log_type', 'location', 'satisfaction', 'is_combo', 'created_at')
     search_fields = ('user__username',)
 
 
 @admin.register(Achievement)
 class AchievementAdmin(admin.ModelAdmin):
-    list_display = ('title', 'log_type', 'rule_type', 'threshold', 'icon')
-    list_filter = ('log_type', 'rule_type')
+    list_display = ('title', 'log_type', 'rule_type', 'time_slot', 'threshold', 'icon')
+    list_filter = ('log_type', 'rule_type', 'time_slot')
     search_fields = ('title', 'code')
 
 
@@ -42,3 +52,22 @@ class UserAchievementAdmin(admin.ModelAdmin):
     list_display = ('user', 'achievement', 'unlocked_at')
     list_filter = ('achievement__log_type', 'achievement__rule_type')
     search_fields = ('user__username', 'achievement__title')
+
+
+@admin.register(ToiletTale)
+class ToiletTaleAdmin(admin.ModelAdmin):
+    list_display = ('user', 'content', 'location', 'satisfaction', 'created_at')
+    list_filter = ('location', 'satisfaction', 'created_at')
+    search_fields = ('user__username', 'content')
+
+
+@admin.register(TaleLike)
+class TaleLikeAdmin(admin.ModelAdmin):
+    list_display = ('user', 'tale', 'created_at')
+    search_fields = ('user__username', 'tale__content')
+
+
+@admin.register(SavedTale)
+class SavedTaleAdmin(admin.ModelAdmin):
+    list_display = ('user', 'tale', 'created_at')
+    search_fields = ('user__username', 'tale__content')

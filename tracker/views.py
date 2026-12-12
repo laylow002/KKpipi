@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import (
@@ -10,7 +10,7 @@ from django.contrib.auth import (
     update_session_auth_hash,
 )
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -23,27 +23,35 @@ from .forms import (
     GroupCreateForm,
     RegisterForm,
 )
-from .models import Achievement, Friendship, Group, Log, UserAchievement
+from .models import (
+    SATISFACTION_EMOJIS,
+    Achievement,
+    Friendship,
+    Group,
+    Log,
+    SavedTale,
+    TaleLike,
+    ToiletTale,
+    UserAchievement,
+)
 from .services import (
+    _local_day_bounds,
+    can_publish_tale_this_week,
     check_combo,
     evaluate_achievements,
-    get_daily_slime_chart_data,
     get_or_create_profile,
+    get_social_chart_data,
     get_top_achievements_by_category,
     get_user_friends,
+    get_user_likes_received,
     get_user_metrics,
     process_avatar_image,
+    serialize_tales,
 )
 
 User = get_user_model()
 
-STREAK_SHORT_LABELS = {
-    7: '1s',
-    30: '1m',
-    90: '3m',
-    180: '6m',
-    365: '1a',
-}
+VALID_LOG_TYPES = (Log.LogType.POOP, Log.LogType.PEE, Log.LogType.WASH)
 
 
 def _parse_date(date_str, min_date=None):
@@ -62,6 +70,15 @@ def _parse_date(date_str, min_date=None):
     if min_date and parsed < min_date:
         parsed = min_date
     return parsed
+
+
+def _all_metrics_payload(user):
+    return {
+        'all': get_user_metrics(user, log_type=None),
+        'poop': get_user_metrics(user, log_type=Log.LogType.POOP),
+        'pee': get_user_metrics(user, log_type=Log.LogType.PEE),
+        'wash': get_user_metrics(user, log_type=Log.LogType.WASH),
+    }
 
 
 def auth_view(request):
@@ -116,16 +133,15 @@ def logout_view(request):
 @login_required
 def inicio(request):
     profile = get_or_create_profile(request.user)
-
-    metrics_all = get_user_metrics(request.user, log_type=None)
-    metrics_poop = get_user_metrics(request.user, log_type=Log.LogType.POOP)
-    metrics_pee = get_user_metrics(request.user, log_type=Log.LogType.PEE)
+    metrics_payload = _all_metrics_payload(request.user)
 
     today = timezone.localdate()
+    start_today, end_today = _local_day_bounds(today)
     recent_logs = Log.objects.filter(
         user=request.user,
-        created_at__date=today,
-    ).order_by('-created_at')[:12]
+        created_at__gte=start_today,
+        created_at__lt=end_today,
+    ).order_by('-created_at')[:15]
 
     unlocked_map = {
         ua.achievement_id: ua.unlocked_at
@@ -137,38 +153,39 @@ def inicio(request):
     count_panels = {
         'poop_count': [],
         'pee_count': [],
+        'wash_count': [],
     }
-    streak_by_slot = {
-        'poop_streak': {slot_val: [] for slot_val, _ in Achievement.TimeSlot.choices},
-        'pee_streak': {slot_val: [] for slot_val, _ in Achievement.TimeSlot.choices},
+    slot_by_type = {
+        'poop_slot': {slot_val: [] for slot_val, _ in Achievement.TimeSlot.choices},
+        'pee_slot': {slot_val: [] for slot_val, _ in Achievement.TimeSlot.choices},
+        'wash_slot': {slot_val: [] for slot_val, _ in Achievement.TimeSlot.choices},
     }
 
     for ach in all_achievements:
         is_count = ach.rule_type == Achievement.RuleType.COUNT
-        badge_text = (
-            str(ach.threshold)
-            if is_count
-            else STREAK_SHORT_LABELS.get(ach.threshold, f'{ach.threshold}d')
-        )
         item = {
             'id': ach.id,
             'title': ach.title,
             'threshold': ach.threshold,
-            'badge_text': badge_text,
+            'badge_text': str(ach.threshold),
             'icon_url': ach.icon.url if ach.icon else '',
             'unlocked': ach.id in unlocked_map,
             'unlocked_at': unlocked_map.get(ach.id),
         }
 
         if is_count:
-            count_panels[f'{ach.log_type}_count'].append(item)
+            key = f'{ach.log_type}_count'
+            if key in count_panels:
+                count_panels[key].append(item)
         else:
-            slot_key = ach.time_slot if ach.time_slot is not None else 0
-            streak_by_slot[f'{ach.log_type}_streak'][slot_key].append(item)
+            key = f'{ach.log_type}_slot'
+            if key in slot_by_type:
+                slot_key = ach.time_slot if ach.time_slot is not None else 0
+                slot_by_type[key][slot_key].append(item)
 
-    streak_panels = {}
-    for key, slots_dict in streak_by_slot.items():
-        streak_panels[key] = [
+    slot_panels = {}
+    for key, slots_dict in slot_by_type.items():
+        slot_panels[key] = [
             {
                 'slot_label': slot_label,
                 'items': slots_dict[slot_val],
@@ -184,25 +201,27 @@ def inicio(request):
         accepted=False,
     ).count()
 
+    can_publish_tale, next_tale_date = can_publish_tale_this_week(request.user)
+
     return render(
         request,
         'tracker/inicio.html',
         {
             'profile': profile,
-            'metrics_json': json.dumps({
-                'all': metrics_all,
-                'poop': metrics_poop,
-                'pee': metrics_pee,
-            }),
-            'metrics_all': metrics_all,
-            'metrics_poop': metrics_poop,
-            'metrics_pee': metrics_pee,
+            'metrics_json': json.dumps(metrics_payload),
+            'metrics_all': metrics_payload['all'],
+            'metrics_poop': metrics_payload['poop'],
+            'metrics_pee': metrics_payload['pee'],
+            'metrics_wash': metrics_payload['wash'],
             'recent_logs': recent_logs,
             'count_panels': count_panels,
-            'streak_panels': streak_panels,
+            'slot_panels': slot_panels,
             'unlocked_total': unlocked_total,
             'achievements_total': achievements_total,
             'pending_requests_count': pending_requests_count,
+            'can_publish_tale': can_publish_tale,
+            'next_tale_date': next_tale_date,
+            'satisfaction_choices': list(SATISFACTION_EMOJIS.items()),
         },
     )
 
@@ -222,7 +241,12 @@ def perfil(request, username=None):
     metrics_all = get_user_metrics(viewed_user, log_type=None)
     metrics_poop = get_user_metrics(viewed_user, log_type=Log.LogType.POOP)
     metrics_pee = get_user_metrics(viewed_user, log_type=Log.LogType.PEE)
+    metrics_wash = get_user_metrics(viewed_user, log_type=Log.LogType.WASH)
     top_achievements = get_top_achievements_by_category(viewed_user)
+
+    likes_received_total = get_user_likes_received(viewed_user)
+    user_tales_qs = ToiletTale.objects.filter(user=viewed_user).order_by('-created_at')[:30]
+    user_tales = serialize_tales(user_tales_qs, viewer=request.user, anonymous=False)
 
     unlocked_total = UserAchievement.objects.filter(user=viewed_user).count()
     achievements_total = Achievement.objects.count()
@@ -247,12 +271,125 @@ def perfil(request, username=None):
             'metrics_all': metrics_all,
             'metrics_poop': metrics_poop,
             'metrics_pee': metrics_pee,
+            'metrics_wash': metrics_wash,
             'top_achievements': top_achievements,
+            'likes_received_total': likes_received_total,
+            'user_tales': user_tales,
             'unlocked_total': unlocked_total,
             'achievements_total': achievements_total,
             'pending_requests_count': pending_requests_count,
         },
     )
+
+
+@login_required
+def toilet_tales(request):
+    """Pestaña Toilet Tales: Feed anónimo random + tus guardados."""
+    profile = get_or_create_profile(request.user)
+    active_tab = request.GET.get('tab', 'explore')
+    if active_tab not in ('explore', 'saved'):
+        active_tab = 'explore'
+
+    random_qs = (
+        ToiletTale.objects.exclude(user=request.user)
+        .order_by('?')[:20]
+    )
+    explore_tales = serialize_tales(random_qs, viewer=request.user, anonymous=True)
+
+    saved_entries = (
+        SavedTale.objects.filter(user=request.user)
+        .select_related('tale')
+        .order_by('-created_at')
+    )
+    saved_tales = serialize_tales(
+        [entry.tale for entry in saved_entries],
+        viewer=request.user,
+        anonymous=True,
+    )
+
+    can_publish_tale, next_tale_date = can_publish_tale_this_week(request.user)
+    pending_requests_count = Friendship.objects.filter(
+        to_user=request.user,
+        accepted=False,
+    ).count()
+
+    return render(
+        request,
+        'tracker/toilet_tales.html',
+        {
+            'profile': profile,
+            'active_tab': active_tab,
+            'explore_tales': explore_tales,
+            'saved_tales': saved_tales,
+            'can_publish_tale': can_publish_tale,
+            'next_tale_date': next_tale_date,
+            'pending_requests_count': pending_requests_count,
+        },
+    )
+
+
+@login_required
+def tales_random_api(request):
+    random_qs = (
+        ToiletTale.objects.exclude(user=request.user)
+        .order_by('?')[:20]
+    )
+    tales = serialize_tales(random_qs, viewer=request.user, anonymous=True)
+    return JsonResponse({'ok': True, 'tales': tales})
+
+
+@login_required
+@require_POST
+def toggle_tale_like_api(request, tale_id):
+    tale = get_object_or_404(ToiletTale, id=tale_id)
+    if tale.user_id == request.user.id:
+        return JsonResponse({'ok': False, 'error': 'No puedes darte like a tu propia nota.'}, status=400)
+
+    existing = TaleLike.objects.filter(user=request.user, tale=tale).first()
+    if existing:
+        existing.delete()
+        liked = False
+    else:
+        TaleLike.objects.create(user=request.user, tale=tale)
+        liked = True
+
+    likes_count = TaleLike.objects.filter(tale=tale).count()
+    author_likes_total = get_user_likes_received(tale.user)
+    return JsonResponse({
+        'ok': True,
+        'liked': liked,
+        'likes_count': likes_count,
+        'author_likes_total': author_likes_total,
+    })
+
+
+@login_required
+@require_POST
+def toggle_tale_save_api(request, tale_id):
+    tale = get_object_or_404(ToiletTale, id=tale_id)
+    existing = SavedTale.objects.filter(user=request.user, tale=tale).first()
+    if existing:
+        existing.delete()
+        saved = False
+    else:
+        SavedTale.objects.create(user=request.user, tale=tale)
+        saved = True
+
+    return JsonResponse({'ok': True, 'saved': saved})
+
+
+@login_required
+@require_POST
+def delete_tale_api(request, tale_id):
+    tale = get_object_or_404(ToiletTale, id=tale_id, user=request.user)
+    tale.delete()
+    can_publish, next_date = can_publish_tale_this_week(request.user)
+    return JsonResponse({
+        'ok': True,
+        'can_publish_tale': can_publish,
+        'next_tale_date': next_date,
+        'likes_received_total': get_user_likes_received(request.user),
+    })
 
 
 @login_required
@@ -307,29 +444,29 @@ def create_log_api(request):
         payload = request.POST
 
     log_type = payload.get('log_type')
-    if log_type not in (Log.LogType.POOP, Log.LogType.PEE):
+    if log_type not in VALID_LOG_TYPES:
         return JsonResponse({'ok': False, 'error': 'Tipo de registro no válido.'}, status=400)
 
     log = Log.objects.create(user=request.user, log_type=log_type)
     is_combo = check_combo(request.user, log)
     newly_unlocked = evaluate_achievements(request.user, log)
+    can_publish_tale, next_tale_date = can_publish_tale_this_week(request.user)
 
     local_dt = timezone.localtime(log.created_at)
 
     return JsonResponse({
         'ok': True,
         'combo': is_combo,
+        'can_publish_tale': can_publish_tale,
+        'next_tale_date': next_tale_date,
         'log': {
             'id': log.id,
             'log_type': log.log_type,
             'label': log.get_log_type_display(),
             'time': local_dt.strftime('%H:%M'),
+            'details_url': reverse('update_log_details_api', args=[log.id]),
         },
-        'metrics': {
-            'all': get_user_metrics(request.user, log_type=None),
-            'poop': get_user_metrics(request.user, log_type=Log.LogType.POOP),
-            'pee': get_user_metrics(request.user, log_type=Log.LogType.PEE),
-        },
+        'metrics': _all_metrics_payload(request.user),
         'new_achievements': [
             {
                 'id': ach.id,
@@ -343,29 +480,92 @@ def create_log_api(request):
 
 @login_required
 @require_POST
+def update_log_details_api(request, log_id):
+    """Guarda ubicación (casa/fuera), satisfacción (1–5) y opcionalmente publica Toilet Tale semanal."""
+    log = get_object_or_404(Log, id=log_id, user=request.user, log_type=Log.LogType.POOP)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        payload = request.POST
+
+    location = (payload.get('location') or '').strip()
+    if location not in (Log.Location.HOME, Log.Location.AWAY):
+        location = Log.Location.HOME
+
+    raw_sat = payload.get('satisfaction')
+    try:
+        satisfaction = int(raw_sat)
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'Selecciona un nivel de satisfacción.'}, status=400)
+
+    if satisfaction < 1 or satisfaction > 5:
+        return JsonResponse({'ok': False, 'error': 'Satisfacción fuera de rango.'}, status=400)
+
+    tale_text = (payload.get('tale_text') or '').strip()
+    publish_tale = bool(tale_text)
+
+    if publish_tale:
+        if len(tale_text) > 280:
+            return JsonResponse({'ok': False, 'error': 'El Toilet Tale no puede superar 280 caracteres.'}, status=400)
+
+        can_publish, next_date = can_publish_tale_this_week(request.user)
+        if not can_publish:
+            return JsonResponse(
+                {'ok': False, 'error': f'Ya gastaste tu Toilet Tale esta semana. Disponible el {next_date}.'},
+                status=400,
+            )
+
+    log.location = location
+    log.satisfaction = satisfaction
+    log.save(update_fields=['location', 'satisfaction'])
+
+    published_tale = False
+    if publish_tale:
+        ToiletTale.objects.update_or_create(
+            log=log,
+            defaults={
+                'user': request.user,
+                'content': tale_text,
+                'location': location,
+                'satisfaction': satisfaction,
+            },
+        )
+        published_tale = True
+
+    can_publish_after, next_date_after = can_publish_tale_this_week(request.user)
+    return JsonResponse({
+        'ok': True,
+        'published_tale': published_tale,
+        'can_publish_tale': can_publish_after,
+        'next_tale_date': next_date_after,
+        'log': {
+            'id': log.id,
+            'location': log.location,
+            'satisfaction': log.satisfaction,
+            'satisfaction_emoji': SATISFACTION_EMOJIS.get(log.satisfaction, ''),
+        },
+    })
+
+
+@login_required
+@require_POST
 def delete_log_api(request, log_id):
     log = get_object_or_404(Log, id=log_id, user=request.user)
     log.delete()
 
     return JsonResponse({
         'ok': True,
-        'metrics': {
-            'all': get_user_metrics(request.user, log_type=None),
-            'poop': get_user_metrics(request.user, log_type=Log.LogType.POOP),
-            'pee': get_user_metrics(request.user, log_type=Log.LogType.PEE),
-        },
+        'metrics': _all_metrics_payload(request.user),
     })
 
 
-@login_required
-def notifications_api(request):
-    """Devuelve solicitudes de amistad pendientes en tiempo real para auto-refresh."""
+def _serialize_incoming_requests(user):
     incoming = (
-        Friendship.objects.filter(to_user=request.user, accepted=False)
+        Friendship.objects.filter(to_user=user, accepted=False)
         .select_related('from_user', 'from_user__profile')
         .order_by('-created_at')
     )
-
     items = []
     for req in incoming:
         sender = req.from_user
@@ -378,7 +578,13 @@ def notifications_api(request):
             'accept_url': reverse('respond_friend_request', args=[req.id, 'accept']),
             'reject_url': reverse('respond_friend_request', args=[req.id, 'reject']),
         })
+    return items
 
+
+@login_required
+def notifications_api(request):
+    """Devuelve solicitudes de amistad pendientes en tiempo real para el resto de pantallas."""
+    items = _serialize_incoming_requests(request.user)
     friends_count = Friendship.objects.filter(
         Q(from_user=request.user) | Q(to_user=request.user),
         accepted=True,
@@ -416,12 +622,11 @@ def _resolve_social_scope(user, scope_param):
     return users, scope_key, scope_title, selected_group, min_date
 
 
-@login_required
-def social(request):
-    profile = get_or_create_profile(request.user)
-    today_iso = timezone.localdate().strftime('%Y-%m-%d')
+def _build_social_chart_response(request):
+    today = timezone.localdate()
+    today_iso = today.strftime('%Y-%m-%d')
     log_type = request.GET.get('type', Log.LogType.POOP)
-    if log_type not in (Log.LogType.POOP, Log.LogType.PEE):
+    if log_type not in VALID_LOG_TYPES:
         log_type = Log.LogType.POOP
 
     scope_param = request.GET.get('scope', 'friends')
@@ -432,10 +637,43 @@ def social(request):
 
     target_date = _parse_date(request.GET.get('date'), min_date=min_date)
     min_date_iso = min_date.strftime('%Y-%m-%d') if min_date else ''
+    min_week_start_iso = (
+        (min_date - timedelta(days=min_date.weekday())).strftime('%Y-%m-%d')
+        if min_date
+        else ''
+    )
 
-    chart_data = get_daily_slime_chart_data(scope_users, target_date, log_type)
+    chart_data = get_social_chart_data(scope_users, target_date, log_type)
+    chart_data['scope'] = scope_key
+    chart_data['scope_title'] = scope_title
+    chart_data['group_code'] = selected_group.code if selected_group else ''
+    chart_data['today'] = today_iso
+    chart_data['min_date'] = min_date_iso
+    chart_data['min_week_start'] = min_week_start_iso
 
-    user_groups = request.user.tracker_groups.prefetch_related('members').order_by('name')
+    return {
+        'chart_data': chart_data,
+        'target_date': target_date,
+        'today_iso': today_iso,
+        'min_date_iso': min_date_iso,
+        'min_week_start_iso': min_week_start_iso,
+        'log_type': log_type,
+        'scope_key': scope_key,
+        'scope_title': scope_title,
+        'selected_group': selected_group,
+    }
+
+
+@login_required
+def social(request):
+    profile = get_or_create_profile(request.user)
+    ctx_data = _build_social_chart_response(request)
+
+    user_groups = (
+        request.user.tracker_groups
+        .annotate(members_count=Count('members'))
+        .order_by('name')
+    )
     friends = get_user_friends(request.user)
     incoming_requests = Friendship.objects.filter(
         to_user=request.user,
@@ -451,14 +689,15 @@ def social(request):
         'tracker/social.html',
         {
             'profile': profile,
-            'chart_data_json': json.dumps(chart_data),
-            'target_date': target_date.strftime('%Y-%m-%d'),
-            'today_iso': today_iso,
-            'min_date': min_date_iso,
-            'log_type': log_type,
-            'scope_key': scope_key,
-            'scope_title': scope_title,
-            'selected_group': selected_group,
+            'chart_data_json': json.dumps(ctx_data['chart_data']),
+            'target_date': ctx_data['target_date'].strftime('%Y-%m-%d'),
+            'today_iso': ctx_data['today_iso'],
+            'min_date': ctx_data['min_date_iso'],
+            'min_week_start': ctx_data['min_week_start_iso'],
+            'log_type': ctx_data['log_type'],
+            'scope_key': ctx_data['scope_key'],
+            'scope_title': ctx_data['scope_title'],
+            'selected_group': ctx_data['selected_group'],
             'user_groups': user_groups,
             'friends': friends,
             'incoming_requests': incoming_requests,
@@ -471,28 +710,70 @@ def social(request):
 
 @login_required
 def social_chart_api(request):
-    today_iso = timezone.localdate().strftime('%Y-%m-%d')
-    log_type = request.GET.get('type', Log.LogType.POOP)
-    if log_type not in (Log.LogType.POOP, Log.LogType.PEE):
-        log_type = Log.LogType.POOP
+    ctx_data = _build_social_chart_response(request)
+    return JsonResponse(ctx_data['chart_data'])
 
-    scope_param = request.GET.get('scope', 'friends')
-    scope_users, scope_key, scope_title, selected_group, min_date = _resolve_social_scope(
-        request.user,
-        scope_param,
+
+@login_required
+def social_live_api(request):
+    """Auto-refresh completo de la pantalla Social."""
+    ctx_data = _build_social_chart_response(request)
+
+    incoming_items = _serialize_incoming_requests(request.user)
+
+    outgoing_qs = (
+        Friendship.objects.filter(from_user=request.user, accepted=False)
+        .select_related('to_user')
+        .order_by('-created_at')
     )
+    outgoing_items = [
+        {
+            'id': req.id,
+            'username': req.to_user.username,
+            'profile_url': reverse('perfil_usuario', args=[req.to_user.username]),
+            'cancel_url': reverse('respond_friend_request', args=[req.id, 'remove']),
+        }
+        for req in outgoing_qs
+    ]
 
-    target_date = _parse_date(request.GET.get('date'), min_date=min_date)
-    min_date_iso = min_date.strftime('%Y-%m-%d') if min_date else ''
+    friends_qs = get_user_friends(request.user)
+    friends_items = []
+    for friend in friends_qs:
+        f_profile = get_or_create_profile(friend)
+        friends_items.append({
+            'id': friend.id,
+            'username': friend.username,
+            'avatar_url': f_profile.avatar.url if f_profile.avatar else '',
+            'profile_url': reverse('perfil_usuario', args=[friend.username]),
+            'remove_url': reverse('remove_friend', args=[friend.id]),
+        })
 
-    chart_data = get_daily_slime_chart_data(scope_users, target_date, log_type)
-    chart_data['scope'] = scope_key
-    chart_data['scope_title'] = scope_title
-    chart_data['group_code'] = selected_group.code if selected_group else ''
-    chart_data['today'] = today_iso
-    chart_data['min_date'] = min_date_iso
+    groups_qs = (
+        request.user.tracker_groups
+        .annotate(members_count=Count('members'))
+        .order_by('name')
+    )
+    groups_items = [
+        {
+            'id': grp.id,
+            'name': grp.name,
+            'code': grp.code,
+            'members_count': grp.members_count,
+            'leave_url': reverse('leave_group', args=[grp.id]),
+        }
+        for grp in groups_qs
+    ]
 
-    return JsonResponse(chart_data)
+    return JsonResponse({
+        'pending_count': len(incoming_items),
+        'incoming_requests': incoming_items,
+        'outgoing_requests': outgoing_items,
+        'friends': friends_items,
+        'friends_count': len(friends_items),
+        'groups': groups_items,
+        'groups_count': len(groups_items),
+        'chart': ctx_data['chart_data'],
+    })
 
 
 @login_required

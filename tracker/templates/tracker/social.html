@@ -5,11 +5,13 @@
 {% block content %}
 <div id="socialRoot"
      data-api-url="{% url 'social_chart_api' %}"
+     data-live-url="{% url 'social_live_api' %}"
      data-scope="{{ scope_key }}"
      data-type="{{ log_type }}"
      data-date="{{ target_date }}"
      data-today="{{ today_iso }}"
-     data-min-date="{{ min_date }}">
+     data-min-date="{{ min_date }}"
+     data-min-week-start="{{ min_week_start }}">
     <script id="initialChartData" type="application/json">{{ chart_data_json|safe }}</script>
 
     <!-- Selector de vista: Todos mis amigos o cada grupo -->
@@ -28,7 +30,7 @@
                     data-group-code="{{ grp.code }}"
                     data-group-id="{{ grp.id }}">
                 {{ grp.name }}
-                <span class="scope-count mono">{{ grp.members.count }}</span>
+                <span class="scope-count mono">{{ grp.members_count }}</span>
             </button>
             {% endfor %}
         </div>
@@ -48,12 +50,14 @@
                 <div class="segmented-control" id="socialTypeSwitch">
                     <button type="button" class="seg-btn {% if log_type == 'poop' %}active{% endif %}" data-social-type="poop">💩 Poop</button>
                     <button type="button" class="seg-btn {% if log_type == 'pee' %}active{% endif %}" data-social-type="pee">💧 Pee</button>
+                    <button type="button" class="seg-btn {% if log_type == 'wash' %}active{% endif %}" data-social-type="wash">🚿 Wash</button>
                 </div>
 
                 <div class="date-stepper">
-                    <button type="button" class="icon-btn" id="prevDayBtn" aria-label="Día anterior" {% if min_date and target_date <= min_date %}disabled{% endif %}>‹</button>
+                    <button type="button" class="icon-btn" id="prevDayBtn" aria-label="Anterior" {% if min_date and target_date <= min_date %}disabled{% endif %}>‹</button>
                     <input type="date" id="socialDateInput" value="{{ target_date }}" max="{{ today_iso }}" {% if min_date %}min="{{ min_date }}"{% endif %}>
-                    <button type="button" class="icon-btn" id="nextDayBtn" aria-label="Día siguiente" {% if target_date >= today_iso %}disabled{% endif %}>›</button>
+                    <span class="week-range-label mono hidden" id="socialWeekLabel"></span>
+                    <button type="button" class="icon-btn" id="nextDayBtn" aria-label="Siguiente" {% if target_date >= today_iso %}disabled{% endif %}>›</button>
                 </div>
             </div>
         </div>
@@ -84,7 +88,7 @@
                 <button type="submit" class="btn-primary btn-sm">Añadir</button>
             </form>
 
-            <!-- Contenedor con auto-refresh de solicitudes recibidas -->
+            <!-- Solicitudes recibidas (auto-refresh) -->
             <ul class="entity-list {% if not incoming_requests %}hidden{% endif %}" id="incomingRequestsList">
                 {% for req in incoming_requests %}
                 <li class="entity-row incoming-row" data-req-id="{{ req.id }}">
@@ -110,10 +114,10 @@
                 {% endfor %}
             </ul>
 
-            {% if outgoing_requests %}
-            <ul class="entity-list">
+            <!-- Solicitudes enviadas (auto-refresh) -->
+            <ul class="entity-list {% if not outgoing_requests %}hidden{% endif %}" id="outgoingRequestsList">
                 {% for req in outgoing_requests %}
-                <li class="entity-row">
+                <li class="entity-row" data-out-id="{{ req.id }}">
                     <a href="{% url 'perfil_usuario' req.to_user.username %}" class="entity-user entity-link">
                         <span>{{ req.to_user.username }} <small class="muted-text">(pendiente)</small></span>
                     </a>
@@ -124,9 +128,9 @@
                 </li>
                 {% endfor %}
             </ul>
-            {% endif %}
 
-            <ul class="entity-list">
+            <!-- Lista de amigos (auto-refresh) -->
+            <ul class="entity-list" id="friendsList">
                 {% for friend in friends %}
                 <li class="entity-row">
                     <a href="{% url 'perfil_usuario' friend.username %}" class="entity-user entity-link">
@@ -139,7 +143,13 @@
                     </a>
                     <div class="row-actions">
                         <a href="{% url 'perfil_usuario' friend.username %}" class="btn-ghost btn-xs">Ver perfil</a>
-                        <form action="{% url 'remove_friend' friend.id %}" method="post" onsubmit="return confirm('¿Eliminar a {{ friend.username }} de tus amigos?');">
+                        <form action="{% url 'remove_friend' friend.id %}"
+                              method="post"
+                              class="js-confirm-form"
+                              data-confirm-title="Eliminar amigo"
+                              data-confirm-text="¿Eliminar a {{ friend.username }} de tus amigos?"
+                              data-confirm-btn="Sí, eliminar"
+                              data-confirm-icon="warning">
                             {% csrf_token %}
                             <button type="submit" class="btn-danger-ghost btn-xs" title="Eliminar amigo">Eliminar</button>
                         </form>
@@ -153,7 +163,7 @@
 
         <article class="bento-card manage-card spotlight-card">
             <div class="card-head">
-                <h2>Grupos ({{ user_groups|length }})</h2>
+                <h2>Grupos (<span id="groupsCountValue">{{ user_groups|length }}</span>)</h2>
             </div>
 
             <form action="{% url 'create_group' %}" method="post" class="inline-form">
@@ -168,14 +178,21 @@
                 <button type="submit" class="btn-ghost btn-sm">Unirse</button>
             </form>
 
-            <ul class="entity-list">
+            <!-- Lista de grupos (auto-refresh) -->
+            <ul class="entity-list" id="groupsList">
                 {% for grp in user_groups %}
                 <li class="entity-row">
                     <div class="entity-user">
                         <strong>{{ grp.name }}</strong>
                         <span class="code-pill mono">{{ grp.code }}</span>
                     </div>
-                    <form action="{% url 'leave_group' grp.id %}" method="post">
+                    <form action="{% url 'leave_group' grp.id %}"
+                          method="post"
+                          class="js-confirm-form"
+                          data-confirm-title="Salir del grupo"
+                          data-confirm-text="¿Seguro que quieres salir de {{ grp.name }}?"
+                          data-confirm-btn="Salir"
+                          data-confirm-icon="warning">
                         {% csrf_token %}
                         <button type="submit" class="btn-ghost btn-xs">Salir</button>
                     </form>
@@ -186,5 +203,25 @@
             </ul>
         </article>
     </section>
+
+    <!-- Ventana cuadrada al tocar un bloque de Poop (emoji gigante de fondo + casa/fuera + tale) -->
+    <div class="kk-modal-backdrop hidden" id="poopDetailModal" role="dialog" aria-modal="true" aria-label="Detalle del Poop">
+        <div class="poop-square-modal bento-card">
+            <span class="poop-modal-bg-emoji" id="poopModalBgEmoji" aria-hidden="true">💩</span>
+
+            <div class="poop-modal-top">
+                <div class="poop-modal-user">
+                    <strong id="poopModalUsername"></strong>
+                    <span class="mono muted-text" id="poopModalTime"></span>
+                </div>
+                <button type="button" class="kk-modal-close" id="closePoopDetailModal" aria-label="Cerrar">×</button>
+            </div>
+
+            <div class="poop-modal-center">
+                <span class="poop-modal-loc-badge hidden" id="poopModalLocation"></span>
+                <p class="poop-modal-tale hidden" id="poopModalTale"></p>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
