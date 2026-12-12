@@ -1,6 +1,6 @@
 {% extends 'tracker/base.html' %}
 
-{% block title %}Panel · KKππ{% endblock %}
+{% block title %}Trono · KKππ{% endblock %}
 
 {% block content %}
 <div id="dashboardRoot"
@@ -73,7 +73,7 @@
         </article>
     </section>
 
-    <!-- Desplegable post-Poop: Casa/Fuera + Satisfacción 1-5 + Toilet Tale semanal -->
+    <!-- Desplegable post-Poop: Switch emojis Casa/Fuera + 5 emojis + Toilet Tale semanal -->
     <section class="bento-card poop-rate-drawer hidden" id="poopRateDrawer" aria-live="polite">
         <div class="poop-rate-head">
             <div class="poop-rate-title">
@@ -85,15 +85,13 @@
         </div>
 
         <div class="poop-rate-body">
-            <!-- Switch completo Casa / Fuera -->
+            <!-- Switch completo Casa / Fuera (solo emojis) -->
             <div class="location-switch" id="locationSwitch" role="radiogroup" aria-label="Ubicación">
-                <button type="button" class="loc-opt active" data-location="home" aria-pressed="true">
+                <button type="button" class="loc-opt active" data-location="home" aria-pressed="true" aria-label="En casa" title="En casa">
                     <span class="loc-emoji" aria-hidden="true">🏠</span>
-                    <span>En casa</span>
                 </button>
-                <button type="button" class="loc-opt" data-location="away" aria-pressed="false">
+                <button type="button" class="loc-opt" data-location="away" aria-pressed="false" aria-label="Fuera de casa" title="Fuera de casa">
                     <span class="loc-emoji" aria-hidden="true">🌍</span>
-                    <span>Fuera</span>
                 </button>
             </div>
 
@@ -109,7 +107,7 @@
             <!-- Desplegable opcional para Toilet Tale semanal -->
             <div class="tale-drawer-block">
                 <button type="button" class="btn-ghost btn-sm tale-toggle-btn" id="toggleTaleBoxBtn">
-                    ✍️ Añadir Toilet Tale semanal
+                    ✍️ Toilet Tale
                 </button>
 
                 <div class="tale-input-wrap hidden" id="taleInputWrap">
@@ -175,7 +173,7 @@
             </div>
         </article>
 
-        <!-- Gráfica 24 horas en escala de % -->
+        <!-- Gráfica 24 horas en escala de % (solo Poop y Pee) -->
         <article class="bento-card hourly-card spotlight-card">
             <div class="card-head hourly-head">
                 <h3>Horarios</h3>

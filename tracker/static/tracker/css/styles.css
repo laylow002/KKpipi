@@ -22,7 +22,8 @@
     --pee-main: #e8cf15;
 
     --danger: #ef4444;
-    --pink: #fb7185;
+    --pink: #f91880;
+    --x-blue: #1d9bf0;
     --radius: 20px;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -797,7 +798,7 @@ textarea:disabled {
     gap: 14px;
 }
 
-/* Switch completo Casa / Fuera */
+/* Switch completo Casa / Fuera solo emojis */
 .location-switch {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -816,31 +817,27 @@ textarea:disabled {
     color: var(--muted);
     font-family: inherit;
     font-weight: 800;
-    font-size: 0.94rem;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    transition: background 0.2s ease, color 0.2s ease, transform 0.14s ease, box-shadow 0.2s ease;
+    transition: background 0.2s ease, transform 0.14s ease, box-shadow 0.2s ease;
 }
 
 .loc-opt:active { transform: scale(0.98); }
 
 .loc-opt[data-location="home"].active {
     background: linear-gradient(135deg, #fbbf24, #d97706);
-    color: #160a02;
     box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
 }
 
 .loc-opt[data-location="away"].active {
     background: linear-gradient(135deg, #a855f7, #6d28d9);
-    color: #ffffff;
     box-shadow: 0 6px 18px rgba(139, 61, 255, 0.42);
 }
 
 .loc-emoji {
-    font-size: 1.25rem;
+    font-size: 1.8rem;
     line-height: 1;
 }
 
@@ -1066,7 +1063,7 @@ textarea:disabled {
 }
 
 /* =========================================================
-   GRÁFICA 24H EN ESCALA 100% POR HORA (POOP + PEE + WASH)
+   GRÁFICA 24H EN ESCALA 100% POR HORA (SOLO POOP Y PEE)
    ========================================================= */
 .hourly-card { grid-column: span 4; }
 
@@ -1087,7 +1084,6 @@ textarea:disabled {
 .hl-hour { color: var(--text); font-weight: 700; }
 .hl-poop { color: #df9a5b; font-weight: 700; }
 .hl-pee { color: var(--water-light); font-weight: 700; }
-.hl-wash { color: var(--wash-light); font-weight: 700; }
 .hl-pct { color: var(--muted); font-size: 0.75rem; }
 
 .hourly-layout {
@@ -1187,10 +1183,6 @@ textarea:disabled {
 
 .hour-seg-pee {
     background: linear-gradient(180deg, #67e8f9 0%, #38bdf8 48%, #0284c7 100%);
-}
-
-.hour-seg-wash {
-    background: linear-gradient(180deg, #99f6e4 0%, #2dd4bf 48%, #0d9488 100%);
 }
 
 .hour-col:hover .hour-seg,
@@ -1415,7 +1407,6 @@ textarea:disabled {
     min-width: 320px;
 }
 
-/* Pastilla de Likes recibidos a la derecha de las 3 rachas */
 .likes-received-pill {
     display: flex;
     align-items: center;
@@ -1423,9 +1414,9 @@ textarea:disabled {
     gap: 10px;
     padding: 10px 18px;
     border-radius: 16px;
-    background: linear-gradient(145deg, rgba(251, 113, 133, 0.2), rgba(139, 61, 255, 0.14));
-    border: 1px solid rgba(251, 113, 133, 0.45);
-    box-shadow: 0 8px 22px rgba(251, 113, 133, 0.15);
+    background: linear-gradient(145deg, rgba(249, 24, 128, 0.2), rgba(139, 61, 255, 0.14));
+    border: 1px solid rgba(249, 24, 128, 0.45);
+    box-shadow: 0 8px 22px rgba(249, 24, 128, 0.15);
     min-width: 112px;
 }
 
@@ -1596,7 +1587,7 @@ textarea:disabled {
 }
 
 /* =========================================================
-   TOILET TALES (CARDS EN PERFIL + FEED ANÓNIMO + GUARDADOS)
+   TOILET TALES (ESTILO TWITTER LIMPIO Y 100% ANÓNIMO)
    ========================================================= */
 .tales-top-bar {
     display: flex;
@@ -1615,13 +1606,6 @@ textarea:disabled {
     gap: 10px;
 }
 
-.tale-avail-chip {
-    background: rgba(20, 184, 166, 0.16);
-    border-color: rgba(94, 234, 212, 0.45);
-    color: var(--wash-light);
-    font-weight: 700;
-}
-
 .tales-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -1632,7 +1616,7 @@ textarea:disabled {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 14px;
+    gap: 12px;
     padding: 18px;
     border-radius: 18px;
     background: rgba(139, 61, 255, 0.07);
@@ -1643,102 +1627,107 @@ textarea:disabled {
     background: linear-gradient(160deg, rgba(28, 21, 46, 0.94), rgba(16, 11, 27, 0.98));
 }
 
-.tale-card-top {
+.tale-emoji-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
-    flex-wrap: wrap;
 }
 
-.tale-badges {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
-.tale-anon-tag {
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: #d8c8ff;
-    background: rgba(139, 61, 255, 0.22);
-    border: 1px solid rgba(168, 120, 255, 0.35);
-}
-
-.tale-sat-pill {
-    font-size: 1.15rem;
+.tale-emoji-icon {
+    font-size: 1.35rem;
     line-height: 1;
-}
-
-.tale-loc-pill {
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    background: rgba(255, 212, 59, 0.12);
-    border: 1px solid rgba(255, 212, 59, 0.28);
-    color: #fde68a;
-}
-
-.tale-date {
-    font-size: 0.74rem;
 }
 
 .tale-content {
     margin: 0;
-    font-size: 0.96rem;
+    font-size: 0.97rem;
     line-height: 1.5;
     color: var(--text);
     white-space: pre-wrap;
     word-break: break-word;
 }
 
-.tale-card-foot {
+/* Barra inferior minimalista estilo Twitter (solo icono like + contador e icono guardar) */
+.tale-x-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border);
+    gap: 12px;
+    padding-top: 8px;
+    margin-top: 2px;
+    border-top: 1px solid rgba(168, 120, 255, 0.12);
 }
 
-.tale-stat-chip {
-    font-size: 0.84rem;
-    font-weight: 700;
-    color: #fda4af;
-}
-
-.tale-action-btn {
-    border: 1px solid var(--border);
-    background: rgba(139, 61, 255, 0.1);
-    color: var(--text);
-    border-radius: 10px;
-    padding: 6px 12px;
+.tale-x-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 8px;
+    margin: -6px -8px;
+    border-radius: 999px;
     font-family: inherit;
     font-weight: 700;
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    transition: color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
 }
 
-.tale-action-btn:active { transform: scale(0.95); }
-
-.js-tale-like.is-active {
-    background: rgba(251, 113, 133, 0.22);
-    border-color: rgba(251, 113, 133, 0.6);
-    color: #ffe4e6;
+.tale-x-btn:active {
+    transform: scale(0.9);
 }
 
-.js-tale-save.is-active {
-    background: rgba(255, 212, 59, 0.2);
-    border-color: rgba(255, 212, 59, 0.55);
-    color: var(--gold);
+.tale-x-icon {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: fill 0.16s ease, transform 0.16s ease;
+}
+
+.tale-x-like:hover {
+    color: var(--pink);
+    background: rgba(249, 24, 128, 0.12);
+}
+
+.tale-x-like.is-active {
+    color: var(--pink);
+}
+
+.tale-x-like.is-active .tale-x-icon {
+    fill: currentColor;
+}
+
+.tale-x-save:hover {
+    color: var(--x-blue);
+    background: rgba(29, 155, 240, 0.12);
+}
+
+.tale-x-save.is-active {
+    color: var(--x-blue);
+}
+
+.tale-x-save.is-active .tale-x-icon {
+    fill: currentColor;
+}
+
+.tale-x-static {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--pink);
+}
+
+.tale-x-static .tale-x-icon {
+    fill: currentColor;
 }
 
 .tales-empty-card {
@@ -1747,7 +1736,7 @@ textarea:disabled {
 }
 
 /* =========================================================
-   MODALES KKππ (CONTRASEÑA + VENTANA CUADRADA DETALLE POOP)
+   MODAL DE CONTRASEÑA KKππ
    ========================================================= */
 .kk-modal-backdrop {
     position: fixed;
@@ -1804,95 +1793,6 @@ textarea:disabled {
     margin-top: 6px;
 }
 
-/* Ventana cuadrada al tocar un cubo de Poop con emoji gigante de fondo */
-.poop-square-modal {
-    position: relative;
-    width: min(88vw, 336px);
-    aspect-ratio: 1 / 1;
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    border-radius: 28px;
-    border: 1.5px solid var(--border-strong);
-    background: radial-gradient(circle at center, #26183b 0%, #110a1f 100%);
-    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.72);
-    overflow: hidden;
-}
-
-.poop-modal-bg-emoji {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: min(74vw, 272px);
-    line-height: 1;
-    opacity: 0.34;
-    pointer-events: none;
-    user-select: none;
-    z-index: 0;
-    filter: saturate(1.1);
-}
-
-.poop-modal-top {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.poop-modal-user {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 12px;
-    border-radius: 14px;
-    background: rgba(10, 6, 20, 0.72);
-    border: 1px solid var(--border);
-}
-
-.poop-modal-user strong {
-    font-size: 1.02rem;
-}
-
-.poop-modal-center {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    margin-top: auto;
-}
-
-.poop-modal-loc-badge {
-    padding: 8px 16px;
-    border-radius: 999px;
-    font-weight: 800;
-    font-size: 0.92rem;
-    background: rgba(12, 8, 22, 0.84);
-    border: 1.5px solid var(--gold);
-    color: var(--gold);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-}
-
-.poop-modal-tale {
-    margin: 0;
-    width: 100%;
-    padding: 11px 14px;
-    border-radius: 16px;
-    background: rgba(10, 6, 20, 0.84);
-    border: 1px solid var(--border);
-    font-size: 0.88rem;
-    line-height: 1.4;
-    text-align: center;
-    max-height: 108px;
-    overflow-y: auto;
-}
-
 /* =========================================================
    SWEETALERT2 TEMA OSCURO KKππ
    ========================================================= */
@@ -1947,7 +1847,7 @@ textarea:disabled {
 }
 
 /* =========================================================
-   SOCIAL: BLOQUES 3D APILADOS (POOP MATE / PEE / WASH)
+   SOCIAL: BLOQUES 3D APILADOS + BLOQUE AMARILLO DE EMOJIS EN POOP
    ========================================================= */
 .scope-bar { margin-bottom: 16px; }
 
@@ -2084,8 +1984,8 @@ textarea:disabled {
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    gap: 36px;
-    padding: 18px 16px 10px;
+    gap: 64px;
+    padding: 18px 66px 10px 20px;
     position: relative;
     z-index: 2;
 }
@@ -2257,15 +2157,27 @@ textarea:disabled {
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
 
-/* Pequeño indicador de que el Poop tiene detalle/satisfacción */
-.squish-sat-dot {
+/* Bloque amarillo sólido a la derecha de cada Poop con satisfacción + casa/mundo */
+.squish-poop-badge {
     position: absolute;
-    top: 14%;
-    right: 12%;
-    font-size: 0.85rem;
+    top: 58%;
+    left: calc(100% + 4px);
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 7px;
+    border-radius: 12px;
+    background: #ffd43b;
+    border: 2px solid #b45309;
+    box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.45),
+        inset 0 2px 0 rgba(255, 255, 255, 0.55);
+    font-size: 1.05rem;
     line-height: 1;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+    white-space: nowrap;
     pointer-events: none;
+    z-index: 5;
 }
 
 .slime-zero-pad {
@@ -2625,7 +2537,8 @@ textarea:disabled {
 
     .slime-arena {
         justify-content: flex-start;
-        gap: 24px;
+        gap: 54px;
+        padding: 18px 60px 10px 16px;
     }
 
     .squish-block-wrap {
@@ -2640,5 +2553,12 @@ textarea:disabled {
     .squish-time {
         font-size: 0.72rem;
         padding: 2px 5px;
+    }
+
+    .squish-poop-badge {
+        left: calc(100% + 3px);
+        padding: 3px 6px;
+        border-radius: 10px;
+        font-size: 0.9rem;
     }
 }

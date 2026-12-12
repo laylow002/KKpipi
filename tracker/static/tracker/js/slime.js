@@ -299,7 +299,6 @@
         activeCharge = { ctx, masterGain, oscs, mainOsc };
     }
 
-    // 💩 Poop: pedo grave más redondo y suave (menos estridente) + plop al agua
     function playPoopSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -326,7 +325,6 @@
                 cycleAmp = 0.8 + Math.random() * 0.34;
             }
 
-            // Onda redondeada con menos armónicos agresivos
             const pulse =
                 Math.exp(-3.6 * phase) * Math.sin(phase * Math.PI * 2) +
                 0.35 * Math.sin(phase * Math.PI * 2);
@@ -344,7 +342,6 @@
         const src = ctx.createBufferSource();
         src.buffer = buf;
 
-        // Filtro pasa-bajos bajo para quitar el zumbido estridente y dejar cuerpo cálido
         const warmBass = ctx.createBiquadFilter();
         warmBass.type = 'peaking';
         warmBass.frequency.setValueAtTime(145, t);
@@ -364,7 +361,6 @@
         src.connect(warmBass).connect(lp).connect(masterGain).connect(ctx.destination);
         src.start(t);
 
-        // Plop limpio al agua al terminar
         const plopT = t + 0.45;
         const plopOsc = ctx.createOscillator();
         const plopGain = ctx.createGain();
@@ -393,7 +389,6 @@
         splash.start(plopT);
     }
 
-    // 💧 Pee: chorro de agua + burbujeo líquido
     function playPeeSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -452,7 +447,6 @@
         });
     }
 
-    // 🚿 Wash: spray de ducha fresca + burbujas brillantes de jabón
     function playWashSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -480,7 +474,6 @@
         spray.connect(hp).connect(lp).connect(sprayGain).connect(ctx.destination);
         spray.start(t);
 
-        // Chispitas limpias de espuma/jabón
         const chimes = [
             { freq: 880, start: 0.08 },
             { freq: 1174.66, start: 0.2 },
@@ -502,7 +495,6 @@
         });
     }
 
-    // 🍮 Sonido gelatina al pulsar bloques (poop / pee / wash)
     function playJellySound(blockType = 'poop') {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -574,13 +566,11 @@
         overtone.stop(t + 0.24);
     }
 
-    // 🔥 COMBO: fanfarria limpia (ya NO pisa el sonido del Pee/Poop anterior)
     function playComboSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
         const t = ctx.currentTime;
 
-        // Golpe grave de impacto
         const boom = ctx.createOscillator();
         const boomG = ctx.createGain();
         boom.type = 'sine';
@@ -592,7 +582,6 @@
         boom.start(t);
         boom.stop(t + 0.32);
 
-        // Fanfarria arcade COMBO
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
             const osc = ctx.createOscillator();
@@ -614,7 +603,6 @@
         });
     }
 
-    // 🏆 Logro desbloqueado (Mario 8-bit pi-pi-pi-puuu!)
     function playAchievementSound() {
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -737,7 +725,7 @@
         });
     }
 
-    // Delegación global de Like, Guardar y Eliminar Toilet Tales (funciona en Perfil y Toilet Tales)
+    // Delegación global de Like, Guardar y Eliminar Toilet Tales (estilo Twitter)
     document.addEventListener('click', async (e) => {
         const likeBtn = e.target.closest('.js-tale-like');
         if (likeBtn) {
@@ -782,8 +770,7 @@
                 if (!data.ok) return;
 
                 saveBtn.classList.toggle('is-active', Boolean(data.saved));
-                const label = saveBtn.querySelector('.js-save-label');
-                if (label) label.textContent = data.saved ? '🔖 Guardado' : '🔖 Guardar';
+                saveBtn.setAttribute('aria-label', data.saved ? 'Quitar de guardados' : 'Guardar');
 
                 const savedCountEl = document.getElementById('savedTalesCount');
                 if (savedCountEl) {
@@ -841,14 +828,11 @@
         }
     });
 
-    // Pestaña Toilet Tales (Explorar random / Guardados)
+    // Pestaña Toilet Tales (cambio entre Explorar y Guardados)
     const talesRoot = document.getElementById('talesRoot');
     if (talesRoot) {
-        const randomUrl = talesRoot.dataset.randomUrl;
         const explorePanel = document.getElementById('talesExplorePanel');
         const savedPanel = document.getElementById('talesSavedPanel');
-        const exploreGrid = document.getElementById('talesExploreGrid');
-        const shuffleBtn = document.getElementById('shuffleTalesBtn');
 
         document.querySelectorAll('[data-tales-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -857,72 +841,9 @@
                 document.querySelectorAll('[data-tales-tab]').forEach((b) => b.classList.toggle('active', b === btn));
                 if (explorePanel) explorePanel.classList.toggle('hidden', tab !== 'explore');
                 if (savedPanel) savedPanel.classList.toggle('hidden', tab !== 'saved');
-                if (shuffleBtn) shuffleBtn.classList.toggle('hidden', tab !== 'explore');
                 window.history.replaceState({}, '', `?tab=${tab}`);
             });
         });
-
-        function renderExploreTales(tales) {
-            if (!exploreGrid) return;
-            if (!tales.length) {
-                exploreGrid.innerHTML = '<div class="bento-card tales-empty-card"><p class="empty-note">Todavía no hay Toilet Tales de otros usuarios.</p></div>';
-                return;
-            }
-            exploreGrid.innerHTML = tales.map((tale) => {
-                const satHtml = tale.satisfaction_emoji
-                    ? `<span class="tale-sat-pill">${escapeHtml(tale.satisfaction_emoji)}</span>`
-                    : '';
-                const locHtml = tale.location === 'home'
-                    ? '<span class="tale-loc-pill">🏠 En casa</span>'
-                    : tale.location === 'away'
-                        ? '<span class="tale-loc-pill">🌍 Fuera</span>'
-                        : '';
-                return `
-                    <article class="tale-card bento-card spotlight-card" data-tale-id="${tale.id}">
-                        <div class="tale-card-top">
-                            <div class="tale-badges">
-                                <span class="tale-anon-tag">Anónimo</span>
-                                ${satHtml}
-                                ${locHtml}
-                            </div>
-                            <span class="mono muted-text tale-date">${escapeHtml(tale.created_label)}</span>
-                        </div>
-                        <p class="tale-content">${escapeHtml(tale.content)}</p>
-                        <div class="tale-card-foot">
-                            <button type="button"
-                                    class="tale-action-btn js-tale-like ${tale.is_liked ? 'is-active' : ''}"
-                                    data-like-url="${escapeHtml(tale.like_url)}">
-                                <span>❤️</span>
-                                <span class="mono js-like-count">${tale.likes_count}</span>
-                            </button>
-                            <button type="button"
-                                    class="tale-action-btn js-tale-save ${tale.is_saved ? 'is-active' : ''}"
-                                    data-save-url="${escapeHtml(tale.save_url)}">
-                                <span class="js-save-label">${tale.is_saved ? '🔖 Guardado' : '🔖 Guardar'}</span>
-                            </button>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        if (shuffleBtn && randomUrl) {
-            shuffleBtn.addEventListener('click', async () => {
-                triggerVibrate(16);
-                shuffleBtn.disabled = true;
-                try {
-                    const res = await fetch(randomUrl);
-                    const data = await res.json();
-                    if (data.ok) {
-                        renderExploreTales(data.tales || []);
-                    }
-                } catch (_) {
-                    showToast('Error', 'No se pudieron cargar notas aleatorias.', false, 'error');
-                } finally {
-                    shuffleBtn.disabled = false;
-                }
-            });
-        }
     }
 
     // Vista previa de foto sin nombre de archivo
@@ -1145,19 +1066,17 @@
     }
 
     // =========================================================
-    // 7. Pantalla Principal: 3 botones, Desplegable Poop, Gráfica 24h y Logros
+    // 7. Pantalla Principal: 3 botones, Desplegable Poop, Gráfica 24h (Poop/Pee) y Logros
     // =========================================================
     const dashboardRoot = document.getElementById('dashboardRoot');
     if (dashboardRoot) {
         const csrfToken = dashboardRoot.dataset.csrf;
         const logUrl = dashboardRoot.dataset.logUrl;
         let canPublishTale = dashboardRoot.dataset.canPublishTale === 'true';
-        let nextTaleDate = dashboardRoot.dataset.nextTaleDate || '';
         let metricsStore = JSON.parse(document.getElementById('metricsData').textContent);
         let currentMode = 'all';
         let selectedHour = null;
 
-        // Estado del desplegable post-Poop
         const rateDrawer = document.getElementById('poopRateDrawer');
         const ratePoopTimeEl = document.getElementById('ratePoopTime');
         const closeRateBtn = document.getElementById('closeRateDrawerBtn');
@@ -1177,17 +1096,34 @@
             satisfaction: null,
         };
 
+        function getCountdownToNextMonday() {
+            const now = new Date();
+            const day = now.getDay(); // 0=Dom, 1=Lun, ..., 6=Sáb
+            const daysUntilMonday = day === 0 ? 1 : (8 - day);
+            const nextMonday = new Date(
+                now.getFullYear(),
+                now.getMonth(),
+                now.getDate() + daysUntilMonday,
+                0, 0, 0, 0
+            );
+            const diffMs = Math.max(nextMonday - now, 0);
+            const totalHours = Math.floor(diffMs / 3600000);
+            const remMins = Math.floor((diffMs % 3600000) / 60000);
+            return totalHours > 0 ? `${totalHours}h ${String(remMins).padStart(2, '0')}m` : `${remMins}m`;
+        }
+
         function syncTaleAllowanceUI() {
             if (!taleTextarea || !taleWeeklyHint || !toggleTaleBtn) return;
+            const countdown = getCountdownToNextMonday();
             if (canPublishTale) {
                 taleTextarea.disabled = false;
-                taleWeeklyHint.textContent = '1 publicación semanal disponible';
-                toggleTaleBtn.textContent = '✍️ Añadir Toilet Tale semanal';
+                taleWeeklyHint.textContent = `Próximo Toilet Tale en ${countdown}`;
+                toggleTaleBtn.textContent = `✍️ Toilet Tale · Próximo en ${countdown}`;
             } else {
                 taleTextarea.value = '';
                 taleTextarea.disabled = true;
-                taleWeeklyHint.textContent = `Ya gastaste tu Toilet Tale esta semana. Disponible el ${nextTaleDate}`;
-                toggleTaleBtn.textContent = `🔒 Toilet Tale usado (hasta ${nextTaleDate})`;
+                taleWeeklyHint.textContent = `Próximo Toilet Tale en ${countdown}`;
+                toggleTaleBtn.textContent = `⏳ Próximo Toilet Tale en ${countdown}`;
             }
             syncSaveDetailsButton();
         }
@@ -1282,7 +1218,6 @@
                 if (!rateState.detailsUrl || !rateState.satisfaction) return;
                 const taleText = canPublishTale && taleTextarea ? taleTextarea.value.trim() : '';
 
-                // Si lleva Toilet Tale -> pedir confirmación con SweetAlert2
                 if (taleText.length > 0) {
                     triggerVibrate(15);
                     const ok = await kkConfirm({
@@ -1316,9 +1251,7 @@
                     }
 
                     canPublishTale = Boolean(data.can_publish_tale);
-                    nextTaleDate = data.next_tale_date || nextTaleDate;
 
-                    // Actualizar la fila en "Hoy" con casa/fuera y emoji
                     const recentLi = document.querySelector(`#recentLogsList .recent-item[data-log-id="${data.log.id}"] .recent-pill`);
                     if (recentLi) {
                         const locIcon = data.log.location === 'home' ? ' · 🏠' : data.log.location === 'away' ? ' · 🌍' : '';
@@ -1378,6 +1311,7 @@
             if (washPill) washPill.classList.toggle('is-lit', washStreak > 0);
         }
 
+        // Gráfica 24h: estrictamente Poop y Pee (sin duchas)
         function updateHourlyReadout(hour, mode) {
             const hoverLabel = document.getElementById('hourlyHoverLabel');
             if (!hoverLabel) return;
@@ -1390,16 +1324,13 @@
             const hh = String(hour).padStart(2, '0');
             const poopCounts = metricsStore.poop?.hourly_counts || Array(24).fill(0);
             const peeCounts = metricsStore.pee?.hourly_counts || Array(24).fill(0);
-            const washCounts = metricsStore.wash?.hourly_counts || Array(24).fill(0);
 
             const p = Number(poopCounts[hour] || 0);
             const w = Number(peeCounts[hour] || 0);
-            const sh = Number(washCounts[hour] || 0);
-            const hourTotal = p + w + sh;
+            const hourTotal = p + w;
 
             const pPct = hourTotal > 0 ? Math.round((p / hourTotal) * 100) : 0;
-            const wPct = hourTotal > 0 ? Math.round((w / hourTotal) * 100) : 0;
-            const shPct = hourTotal > 0 ? Math.max(0, 100 - pPct - wPct) : 0;
+            const wPct = hourTotal > 0 ? 100 - pPct : 0;
 
             if (mode === 'poop') {
                 hoverLabel.innerHTML = `
@@ -1411,32 +1342,48 @@
                     <span class="hl-hour">${hh}:00 – ${hh}:59</span>
                     <span class="hl-pee">💧 ${w} <span class="hl-pct">(${wPct}%)</span></span>
                 `;
-            } else if (mode === 'wash') {
-                hoverLabel.innerHTML = `
-                    <span class="hl-hour">${hh}:00 – ${hh}:59</span>
-                    <span class="hl-wash">🚿 ${sh} <span class="hl-pct">(${shPct}%)</span></span>
-                `;
             } else {
                 hoverLabel.innerHTML = `
                     <span class="hl-hour">${hh}:00 – ${hh}:59</span>
                     <span class="hl-poop">💩 ${p} <span class="hl-pct">(${pPct}%)</span></span>
                     <span class="hl-pee">💧 ${w} <span class="hl-pct">(${wPct}%)</span></span>
-                    <span class="hl-wash">🚿 ${sh} <span class="hl-pct">(${shPct}%)</span></span>
                 `;
             }
         }
 
         function renderHourlyChart(mode) {
+            const hourlyCard = document.querySelector('.hourly-card');
+            const recentCard = document.querySelector('.recent-card');
             const container = document.getElementById('hourlyChart');
+
+            if (mode === 'wash') {
+                if (hourlyCard) hourlyCard.classList.add('hidden');
+                if (recentCard) recentCard.style.gridColumn = '1 / -1';
+                return;
+            }
+
+            if (hourlyCard) hourlyCard.classList.remove('hidden');
+            if (recentCard) recentCard.style.gridColumn = '';
             if (!container) return;
 
             const poopCounts = metricsStore.poop?.hourly_counts || Array(24).fill(0);
             const peeCounts = metricsStore.pee?.hourly_counts || Array(24).fill(0);
-            const washCounts = metricsStore.wash?.hourly_counts || Array(24).fill(0);
 
             if (selectedHour === null) {
-                const peak = metricsStore[mode]?.peak_hour;
-                if (peak !== null && peak !== undefined) selectedHour = peak;
+                let peak = null;
+                let maxSum = 0;
+                for (let h = 0; h < 24; h++) {
+                    const val = mode === 'poop'
+                        ? Number(poopCounts[h] || 0)
+                        : mode === 'pee'
+                            ? Number(peeCounts[h] || 0)
+                            : Number(poopCounts[h] || 0) + Number(peeCounts[h] || 0);
+                    if (val > maxSum) {
+                        maxSum = val;
+                        peak = h;
+                    }
+                }
+                if (peak !== null) selectedHour = peak;
             }
 
             container.innerHTML = '';
@@ -1444,25 +1391,20 @@
             for (let hour = 0; hour < 24; hour++) {
                 const p = Number(poopCounts[hour] || 0);
                 const w = Number(peeCounts[hour] || 0);
-                const sh = Number(washCounts[hour] || 0);
-                const hourTotal = p + w + sh;
+                const hourTotal = p + w;
                 const hh = String(hour).padStart(2, '0');
 
                 const pPct = hourTotal > 0 ? (p / hourTotal) * 100 : 0;
                 const wPct = hourTotal > 0 ? (w / hourTotal) * 100 : 0;
-                const shPct = hourTotal > 0 ? (sh / hourTotal) * 100 : 0;
 
                 let segsHtml = '';
                 if (mode === 'all') {
                     if (p > 0) segsHtml += `<div class="hour-seg hour-seg-poop" style="height: ${pPct.toFixed(2)}%"></div>`;
                     if (w > 0) segsHtml += `<div class="hour-seg hour-seg-pee" style="height: ${wPct.toFixed(2)}%"></div>`;
-                    if (sh > 0) segsHtml += `<div class="hour-seg hour-seg-wash" style="height: ${shPct.toFixed(2)}%"></div>`;
                 } else if (mode === 'poop') {
                     if (p > 0) segsHtml += `<div class="hour-seg hour-seg-poop" style="height: ${pPct.toFixed(2)}%"></div>`;
-                } else if (mode === 'pee') {
-                    if (w > 0) segsHtml += `<div class="hour-seg hour-seg-pee" style="height: ${wPct.toFixed(2)}%"></div>`;
                 } else {
-                    if (sh > 0) segsHtml += `<div class="hour-seg hour-seg-wash" style="height: ${shPct.toFixed(2)}%"></div>`;
+                    if (w > 0) segsHtml += `<div class="hour-seg hour-seg-pee" style="height: ${wPct.toFixed(2)}%"></div>`;
                 }
 
                 const col = document.createElement('div');
@@ -1565,11 +1507,9 @@
 
                 metricsStore = data.metrics;
                 canPublishTale = Boolean(data.can_publish_tale);
-                nextTaleDate = data.next_tale_date || nextTaleDate;
                 renderMetrics(currentMode);
                 prependRecentLog(data.log);
 
-                // 1) Siempre suena limpio el registro recién hecho (Poop, Pee o Wash)
                 if (logType === 'poop') {
                     playPoopSound();
                 } else if (logType === 'wash') {
@@ -1579,7 +1519,6 @@
                 }
                 spawnSingleBurst(btn, logType);
 
-                // 2) Si dispara COMBO, esperamos 880ms para que no solape el sonido del Pee/Poop
                 if (data.combo) {
                     setTimeout(() => {
                         playComboSound();
@@ -1587,7 +1526,6 @@
                     }, 880);
                 }
 
-                // 3) Si es Poop, desplegamos el panel de valoración justo debajo
                 if (logType === 'poop') {
                     const drawerDelay = data.combo ? 2400 : 420;
                     setTimeout(() => openPoopRateDrawer(data.log), drawerDelay);
@@ -1748,7 +1686,7 @@
     }
 
     // =========================================================
-    // 8. Pantalla Social: Poop, Pee, Wash semanal, Popup Poop y Auto-refresh
+    // 8. Pantalla Social: Bloques 3D + Bloque amarillo en Poop + Auto-refresh
     // =========================================================
     if (socialRootEl) {
         const apiUrl = socialRootEl.dataset.apiUrl;
@@ -1784,66 +1722,6 @@
         const groupsListEl = document.getElementById('groupsList');
         const groupsCountEl = document.getElementById('groupsCountValue');
 
-        // Ventana cuadrada de detalle al tocar un bloque de Poop
-        const poopDetailModal = document.getElementById('poopDetailModal');
-        const closePoopDetailBtn = document.getElementById('closePoopDetailModal');
-        const poopModalBgEmoji = document.getElementById('poopModalBgEmoji');
-        const poopModalUsername = document.getElementById('poopModalUsername');
-        const poopModalTime = document.getElementById('poopModalTime');
-        const poopModalLocation = document.getElementById('poopModalLocation');
-        const poopModalTale = document.getElementById('poopModalTale');
-
-        function openPoopDetailModal(col, blk) {
-            if (!poopDetailModal) return;
-            if (poopModalBgEmoji) poopModalBgEmoji.textContent = blk.satisfaction_emoji || '💩';
-            if (poopModalUsername) poopModalUsername.textContent = col.username;
-            if (poopModalTime) poopModalTime.textContent = `${blk.date_short || ''} · ${blk.exact_time || blk.time}`;
-
-            if (poopModalLocation) {
-                if (blk.location === 'home') {
-                    poopModalLocation.textContent = '🏠 En casa';
-                    poopModalLocation.classList.remove('hidden');
-                } else if (blk.location === 'away') {
-                    poopModalLocation.textContent = '🌍 Fuera de casa';
-                    poopModalLocation.classList.remove('hidden');
-                } else {
-                    poopModalLocation.classList.add('hidden');
-                }
-            }
-
-            if (poopModalTale) {
-                if (blk.tale_text) {
-                    poopModalTale.textContent = blk.tale_text;
-                    poopModalTale.classList.remove('hidden');
-                } else {
-                    poopModalTale.classList.add('hidden');
-                }
-            }
-
-            poopDetailModal.classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            const card = poopDetailModal.querySelector('.poop-square-modal');
-            if (window.gsap && card) {
-                gsap.fromTo(card, { opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(1.6)' });
-            }
-        }
-
-        function closePoopDetailModal() {
-            if (!poopDetailModal) return;
-            poopDetailModal.classList.add('hidden');
-            document.body.style.overflow = '';
-        }
-
-        if (closePoopDetailBtn) closePoopDetailBtn.addEventListener('click', closePoopDetailModal);
-        if (poopDetailModal) {
-            poopDetailModal.addEventListener('click', (e) => {
-                if (e.target === poopDetailModal) closePoopDetailModal();
-            });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && !poopDetailModal.classList.contains('hidden')) closePoopDetailModal();
-            });
-        }
-
         const CUBE_SILHOUETTE =
             'M 59 9 L 83 20 Q 92 24 91.5 34 L 90.5 58 Q 90 68 81 73 L 59 85 Q 50 90 41 85 L 19 73 Q 10 68 9.5 58 L 8.5 34 Q 8 24 17 20 L 41 9 Q 50 5 59 9 Z';
 
@@ -1854,7 +1732,6 @@
                         <path d="${CUBE_SILHOUETTE}"/>
                     </clipPath>
 
-                    <!-- POOP mate orgánico -->
                     <linearGradient id="poopTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stop-color="#6f4120"/>
                         <stop offset="55%" stop-color="#5b3216"/>
@@ -1886,7 +1763,6 @@
                         <circle cx="20" cy="21" r="1.3" fill="#7c4d29" opacity="0.3"/>
                     </pattern>
 
-                    <!-- PEE líquido translúcido -->
                     <radialGradient id="peeCoreGlow" cx="50%" cy="55%" r="55%">
                         <stop offset="0%" stop-color="#fff8a6" stop-opacity="0.34"/>
                         <stop offset="70%" stop-color="#ebd123" stop-opacity="0.22"/>
@@ -1918,7 +1794,6 @@
                         <circle cx="32" cy="30" r="1.4" fill="#ffffff" opacity="0.38"/>
                     </pattern>
 
-                    <!-- WASH agua limpia con espuma y burbujas -->
                     <radialGradient id="washCoreGlow" cx="50%" cy="55%" r="55%">
                         <stop offset="0%" stop-color="#ccfbf1" stop-opacity="0.42"/>
                         <stop offset="70%" stop-color="#2dd4bf" stop-opacity="0.24"/>
@@ -2071,8 +1946,10 @@
                 `;
             }
 
-            const satBadge = blk.satisfaction_emoji
-                ? `<span class="squish-sat-dot" aria-hidden="true">${escapeHtml(blk.satisfaction_emoji)}</span>`
+            const satEmoji = blk.satisfaction_emoji || '';
+            const locEmoji = blk.location === 'home' ? '🏠' : blk.location === 'away' ? '🌍' : '';
+            const poopBadgeHtml = (satEmoji || locEmoji)
+                ? `<span class="squish-poop-badge" aria-hidden="true">${satEmoji ? `<span>${escapeHtml(satEmoji)}</span>` : ''}${locEmoji ? `<span>${locEmoji}</span>` : ''}</span>`
                 : '';
 
             return `
@@ -2089,8 +1966,8 @@
                             <path d="${CUBE_SILHOUETTE}" fill="none" stroke="rgba(26, 11, 3, 0.78)" stroke-width="2.2"/>
                         </g>
                     </svg>
-                    ${satBadge}
                     <span class="squish-time">${safeTime}</span>
+                    ${poopBadgeHtml}
                 </div>
             `;
         }
@@ -2105,7 +1982,7 @@
                     c.user_id,
                     c.username,
                     c.avatar_url,
-                    (c.blocks || []).map((b) => [b.id, b.time, b.location, b.satisfaction, b.tale_text]),
+                    (c.blocks || []).map((b) => [b.id, b.time, b.location, b.satisfaction]),
                 ]),
             });
         }
@@ -2163,9 +2040,6 @@
 
                         wrap.addEventListener('click', () => {
                             squishBlock(wrap, blockWraps, blkIdx, blockType);
-                            if (blockType === 'poop') {
-                                setTimeout(() => openPoopDetailModal(col, blk), 130);
-                            }
                         });
 
                         if (window.matchMedia('(hover: hover)').matches) {

@@ -25,17 +25,17 @@
             </a>
 
             <nav class="nav-pills" aria-label="Navegación principal">
+                <a href="{% url 'toilet_tales' %}" class="nav-pill {% if request.resolver_match.url_name == 'toilet_tales' %}active{% endif %}">
+                    Toilet Tales
+                </a>
                 <a href="{% url 'inicio' %}" class="nav-pill {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}">
-                    Panel
+                    Trono
                 </a>
                 <a href="{% url 'social' %}" class="nav-pill {% if request.resolver_match.url_name == 'social' %}active{% endif %}" id="navSocialLink">
                     Amigos y Grupos
                     <span class="nav-badge {% if not pending_requests_count %}hidden{% endif %}" id="navNotifBadge">
                         {{ pending_requests_count|default:0 }}
                     </span>
-                </a>
-                <a href="{% url 'toilet_tales' %}" class="nav-pill {% if request.resolver_match.url_name == 'toilet_tales' %}active{% endif %}">
-                    Toilet Tales
                 </a>
             </nav>
 
