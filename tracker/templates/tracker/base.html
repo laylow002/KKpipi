@@ -8,7 +8,7 @@
     <link rel="icon" type="image/jpeg" href="{% static 'tracker/img/logo.jpeg' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,800;1,9..144,600&family=JetBrains+Mono:wght@600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'tracker/css/styles.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}"
@@ -19,13 +19,13 @@
       data-csrf="{{ csrf_token }}"
       {% endif %}>
 
-    <!-- Fondo vivo fluido GPU-only -->
-    <div class="ambient-stage" aria-hidden="true">
-        <span class="ambient-blob blob-1"></span>
-        <span class="ambient-blob blob-2"></span>
-        <span class="ambient-blob blob-3"></span>
+    <!-- Cursor personalizado KKππ (escritorio) -->
+    <div class="kk-cursor" id="kkCursor" aria-hidden="true">
+        <span class="kk-cursor-dot"></span>
+        <span class="kk-cursor-badge">
+            <img src="{% static 'tracker/img/logo.jpeg' %}" alt="" class="kk-cursor-logo">
+        </span>
     </div>
-    <div class="cursor-aura" id="cursorAura" aria-hidden="true"></div>
 
     {% if request.user.is_authenticated %}
     <script id="initialNotificationsData" type="application/json">{{ initial_notifications_json|default:"[]"|safe }}</script>
@@ -45,7 +45,7 @@
                     Trono
                 </a>
                 <a href="{% url 'social' %}" class="nav-pill {% if request.resolver_match.url_name == 'social' %}active{% endif %}" id="navSocialLink">
-                    Amigos y Grupos
+                    Baño Público
                     <span class="nav-badge {% if not pending_requests_count %}hidden{% endif %}" id="navNotifBadge">
                         {{ pending_requests_count|default:0 }}
                     </span>
@@ -53,7 +53,7 @@
             </nav>
 
             <div class="topbar-actions">
-                <!-- Campana de notificaciones a la izquierda del perfil -->
+                <!-- Campana con desplegable limpio hacia abajo -->
                 <div class="notif-wrap" id="notifWrap">
                     <button type="button"
                             class="notif-bell-btn magnetic-el"
@@ -70,7 +70,7 @@
                         </span>
                     </button>
 
-                    <div class="notif-popover bento-card hidden" id="notifPopover" role="dialog" aria-label="Historial de notificaciones">
+                    <div class="notif-popover hidden" id="notifPopover" role="dialog" aria-label="Historial de notificaciones">
                         <div class="notif-popover-head">
                             <strong>Notificaciones</strong>
                             <button type="button" class="btn-ghost btn-xs" id="clearNotifsBtn">Limpiar</button>

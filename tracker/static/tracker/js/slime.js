@@ -28,7 +28,7 @@
         if (prefersReducedMotion || typeof window.confetti !== 'function') return;
         try {
             window.confetti({
-                particleCount: 42,
+                particleCount: 44,
                 spread: 68,
                 origin: { y: 0.62 },
                 disableForReducedMotion: true,
@@ -38,8 +38,8 @@
     }
 
     const swalBaseConfig = {
-        background: '#18102b',
-        color: '#fcfaff',
+        background: '#17171f',
+        color: '#f7f7f5',
         buttonsStyling: false,
         customClass: {
             popup: 'kk-swal-popup',
@@ -111,12 +111,12 @@
                         <ellipse cx="50" cy="91" rx="30" ry="5.5" fill="rgba(0,0,0,0.42)"/>
                         <path d="M22 18 L48 18 Q58 18 58 28 L58 34" fill="none" stroke="#99f6e4" stroke-width="7" stroke-linecap="round"/>
                         <path d="M32 36 C32 28 68 28 68 36 L76 54 C77 58 74 62 69 62 L31 62 C26 62 23 58 24 54 Z"
-                              fill="#14b8a6" stroke="#0b4f4a" stroke-width="3.2" stroke-linejoin="round"/>
-                        <circle cx="42" cy="46" r="4.2" fill="#072c2a"/>
-                        <circle cx="58" cy="46" r="4.2" fill="#072c2a"/>
+                              fill="#00d4a4" stroke="#065f4b" stroke-width="3.2" stroke-linejoin="round"/>
+                        <circle cx="42" cy="46" r="4.2" fill="#042921"/>
+                        <circle cx="58" cy="46" r="4.2" fill="#042921"/>
                         <circle cx="40.8" cy="44.5" r="1.4" fill="#ffffff"/>
                         <circle cx="56.8" cy="44.5" r="1.4" fill="#ffffff"/>
-                        <path d="M43 56 Q50 50 57 56" fill="none" stroke="#072c2a" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M43 56 Q50 50 57 56" fill="none" stroke="#042921" stroke-width="3" stroke-linecap="round"/>
                         <path class="kk-sad-tear" d="M37 67 C37 67 33 74 33 77 C33 79.5 34.8 81 37 81 C39.2 81 41 79.5 41 77 C41 74 37 67 37 67 Z" fill="#67e8f9"/>
                         <path class="kk-sad-tear" style="animation-delay: 0.45s" d="M63 67 C63 67 59 74 59 77 C59 79.5 60.8 81 63 81 C65.2 81 67 79.5 67 77 C67 74 63 67 63 67 Z" fill="#99f6e4"/>
                     </svg>
@@ -130,13 +130,13 @@
                 <svg class="kk-sad-svg" viewBox="0 0 100 100" aria-hidden="true">
                     <ellipse cx="50" cy="91" rx="28" ry="5.5" fill="rgba(0,0,0,0.42)"/>
                     <path d="M50 10 C50 10 22 44 22 63 C22 79 34.5 88 50 88 C65.5 88 78 79 78 63 C78 44 50 10 50 10 Z"
-                          fill="#38bdf8" stroke="#075985" stroke-width="3.2" stroke-linejoin="round"/>
-                    <ellipse cx="38" cy="45" rx="4.5" ry="9" transform="rotate(20 38 45)" fill="rgba(255,255,255,0.42)"/>
-                    <circle cx="40" cy="60" r="4.6" fill="#082f49"/>
-                    <circle cx="60" cy="60" r="4.6" fill="#082f49"/>
+                          fill="#3b82f6" stroke="#1e3a8a" stroke-width="3.2" stroke-linejoin="round"/>
+                    <ellipse cx="38" cy="45" rx="4.5" ry="9" transform="rotate(20 38 45)" fill="rgba(255,255,255,0.4)"/>
+                    <circle cx="40" cy="60" r="4.6" fill="#082047"/>
+                    <circle cx="60" cy="60" r="4.6" fill="#082047"/>
                     <circle cx="38.5" cy="58.4" r="1.5" fill="#ffffff"/>
                     <circle cx="58.5" cy="58.4" r="1.5" fill="#ffffff"/>
-                    <path d="M40 75 Q50 67 60 75" fill="none" stroke="#082f49" stroke-width="3.2" stroke-linecap="round"/>
+                    <path d="M40 75 Q50 67 60 75" fill="none" stroke="#082047" stroke-width="3.2" stroke-linecap="round"/>
                     <path class="kk-sad-tear" d="M66 65 C66 65 62 71 62 74 C62 76.2 63.8 78 66 78 C68.2 78 70 76.2 70 74 C70 71 66 65 66 65 Z" fill="#e0f2fe"/>
                 </svg>
                 ${timeChip}
@@ -155,8 +155,8 @@
                 icon: iconType || (isAchievement ? 'success' : 'info'),
                 title,
                 text: body || '',
-                background: '#1b1330',
-                color: '#fcfaff',
+                background: '#17171f',
+                color: '#f7f7f5',
                 customClass: {
                     popup: 'kk-swal-toast',
                     title: 'kk-swal-title',
@@ -223,79 +223,116 @@
     });
 
     // =========================================================
-    // 2. Motor cinético fluido (estilo estudio creativo, GPU-only)
+    // 2. Cursor personalizado KKππ + Motor cinético fluido (Hello Monday)
     // =========================================================
-    function initKineticEngine() {
-        if (prefersReducedMotion) return;
+    function initCustomCursor() {
+        const cursor = document.getElementById('kkCursor');
+        if (!cursor || !isFinePointer || prefersReducedMotion) return;
 
-        // Aura suave siguiendo el ratón en escritorio
-        const aura = document.getElementById('cursorAura');
-        if (aura && isFinePointer && window.gsap) {
-            const moveX = gsap.quickTo(aura, 'x', { duration: 0.45, ease: 'power3.out' });
-            const moveY = gsap.quickTo(aura, 'y', { duration: 0.45, ease: 'power3.out' });
-            let auraShown = false;
+        document.body.classList.add('has-kk-cursor');
 
-            window.addEventListener('pointermove', (e) => {
-                if (!auraShown) {
-                    aura.style.opacity = '1';
-                    auraShown = true;
+        const moveX = window.gsap
+            ? gsap.quickTo(cursor, 'x', { duration: 0.14, ease: 'power3.out' })
+            : (v) => { cursor.style.left = `${v}px`; };
+        const moveY = window.gsap
+            ? gsap.quickTo(cursor, 'y', { duration: 0.14, ease: 'power3.out' })
+            : (v) => { cursor.style.top = `${v}px`; };
+
+        if (window.gsap) {
+            gsap.set(cursor, { x: -120, y: -120 });
+        }
+
+        const HOVER_SELECTOR = [
+            'a',
+            'button',
+            '.quick-log-btn',
+            '.squish-block-wrap',
+            '.hour-col',
+            '.sat-box',
+            '.loc-opt',
+            '.group-code-chip',
+            '.scope-pill',
+            '.seg-btn',
+            '.ach-card.unlocked',
+            '.notif-item',
+            'label.upload-trigger',
+        ].join(',');
+
+        const TEXT_SELECTOR = 'input, textarea, .tale-content';
+
+        window.addEventListener('pointermove', (e) => {
+            cursor.classList.add('is-visible');
+            moveX(e.clientX);
+            moveY(e.clientY);
+
+            const target = e.target;
+            if (target instanceof Element) {
+                const isText = Boolean(target.closest(TEXT_SELECTOR));
+                cursor.classList.toggle('is-text', isText);
+                if (!isText) {
+                    cursor.classList.toggle('is-hover', Boolean(target.closest(HOVER_SELECTOR)));
+                } else {
+                    cursor.classList.remove('is-hover');
                 }
-                moveX(e.clientX - 140);
-                moveY(e.clientY - 140);
+            }
+        }, { passive: true });
+
+        window.addEventListener('pointerdown', () => cursor.classList.add('is-down'), { passive: true });
+        window.addEventListener('pointerup', () => cursor.classList.remove('is-down'), { passive: true });
+        document.addEventListener('pointerleave', () => {
+            cursor.classList.remove('is-visible', 'is-hover', 'is-down', 'is-text');
+        });
+    }
+
+    function bindKineticCards(scope = document) {
+        if (prefersReducedMotion || !isFinePointer || !window.gsap) return;
+
+        scope.querySelectorAll('.kinetic-card').forEach((card) => {
+            if (card.dataset.kineticBound === '1') return;
+            card.dataset.kineticBound = '1';
+
+            card.addEventListener('pointermove', (e) => {
+                if (card.classList.contains('is-holding')) return;
+                const rect = card.getBoundingClientRect();
+                const nx = (e.clientX - rect.left) / rect.width - 0.5;
+                const ny = (e.clientY - rect.top) / rect.height - 0.5;
+
+                // Deformación orgánica ligera + desplazamiento fluido GPU
+                gsap.to(card, {
+                    x: nx * 5,
+                    y: ny * 4 - 3,
+                    rotateX: -ny * 5.5,
+                    rotateY: nx * 5.5,
+                    skewX: nx * 1.4,
+                    transformPerspective: 950,
+                    duration: 0.34,
+                    ease: 'power2.out',
+                    overwrite: 'auto',
+                });
             }, { passive: true });
 
-            document.addEventListener('pointerleave', () => {
-                aura.style.opacity = '0';
-                auraShown = false;
-            });
-        }
-
-        // Spotlight suave en tarjetas
-        if (isFinePointer) {
-            document.querySelectorAll('.spotlight-card').forEach((card) => {
-                card.addEventListener('pointermove', (e) => {
-                    const rect = card.getBoundingClientRect();
-                    card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-                    card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-                }, { passive: true });
-            });
-        }
-
-        // Tarjetas táctiles con inclinación fluida + rebote elástico al salir
-        if (isFinePointer && window.gsap) {
-            document.querySelectorAll('.kinetic-card').forEach((card) => {
-                if (card.dataset.kineticBound === '1') return;
-                card.dataset.kineticBound = '1';
-
-                card.addEventListener('pointermove', (e) => {
-                    if (card.classList.contains('is-holding')) return;
-                    const rect = card.getBoundingClientRect();
-                    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-                    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-                    gsap.to(card, {
-                        rotateX: -ny * 6.5,
-                        rotateY: nx * 6.5,
-                        y: -3,
-                        transformPerspective: 900,
-                        duration: 0.32,
-                        ease: 'power2.out',
-                        overwrite: 'auto',
-                    });
-                }, { passive: true });
-
-                card.addEventListener('pointerleave', () => {
-                    gsap.to(card, {
-                        rotateX: 0,
-                        rotateY: 0,
-                        y: 0,
-                        duration: 0.65,
-                        ease: 'elastic.out(1, 0.45)',
-                        overwrite: 'auto',
-                    });
+            card.addEventListener('pointerleave', () => {
+                gsap.to(card, {
+                    x: 0,
+                    y: 0,
+                    rotateX: 0,
+                    rotateY: 0,
+                    skewX: 0,
+                    duration: 0.72,
+                    ease: 'elastic.out(1, 0.42)',
+                    overwrite: 'auto',
                 });
             });
+        });
+    }
 
-            // Elementos magnéticos en barra superior
+    function initKineticEngine() {
+        initCustomCursor();
+        if (prefersReducedMotion || !window.gsap) return;
+
+        bindKineticCards(document);
+
+        if (isFinePointer) {
             document.querySelectorAll('.magnetic-el').forEach((el) => {
                 el.addEventListener('pointermove', (e) => {
                     const rect = el.getBoundingClientRect();
@@ -305,563 +342,34 @@
                 }, { passive: true });
 
                 el.addEventListener('pointerleave', () => {
-                    gsap.to(el, { x: 0, y: 0, duration: 0.6, ease: 'elastic.out(1.1, 0.4)', overwrite: 'auto' });
+                    gsap.to(el, { x: 0, y: 0, duration: 0.62, ease: 'elastic.out(1.1, 0.4)', overwrite: 'auto' });
                 });
             });
+        }
 
-            // Entrada escalonada juguetona al cargar cada pantalla
-            const entranceTargets = document.querySelectorAll('.page-shell .quick-log-btn, .page-shell .bento-card:not(.hidden)');
-            if (entranceTargets.length) {
-                gsap.fromTo(
-                    entranceTargets,
-                    { opacity: 0, y: 18, scale: 0.97 },
-                    {
-                        opacity: 1,
-                        y: 0,
-                        scale: 1,
-                        duration: 0.46,
-                        stagger: 0.045,
-                        ease: 'back.out(1.25)',
-                        clearProps: 'transform,opacity',
-                    }
-                );
-            }
+        // Entrada escalonada fluida al abrir cada pantalla
+        const entranceTargets = document.querySelectorAll('.page-shell .quick-log-btn, .page-shell .bento-card:not(.hidden)');
+        if (entranceTargets.length) {
+            gsap.fromTo(
+                entranceTargets,
+                { opacity: 0, y: 20, scale: 0.97 },
+                {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.48,
+                    stagger: 0.045,
+                    ease: 'back.out(1.2)',
+                    clearProps: 'transform,opacity',
+                }
+            );
         }
     }
 
     initKineticEngine();
 
     // =========================================================
-    // 3. Sintetizador de sonidos (Carga 1,5s, Poop suave, Pee, Wash, Gelatina, Combos, Pop, Logro)
-    // =========================================================
-    let audioCtx = null;
-    let activeCharge = null;
-
-    function unlockAudio() {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return null;
-        if (!audioCtx) audioCtx = new Ctx();
-        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-        return audioCtx;
-    }
-
-    function createNoiseBuffer(ctx, durationSec) {
-        const len = Math.floor(ctx.sampleRate * durationSec);
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) {
-            data[i] = Math.random() * 2 - 1;
-        }
-        return buf;
-    }
-
-    function playPopSound(pitch = 520) {
-        const ctx = unlockAudio();
-        if (!ctx) return;
-        const t = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(pitch, t);
-        osc.frequency.exponentialRampToValueAtTime(pitch * 1.55, t + 0.065);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.09, t + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-        osc.connect(g).connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.09);
-    }
-
-    function stopChargeSound(aborted = false) {
-        if (!activeCharge) return;
-        const { ctx, masterGain, oscs, mainOsc } = activeCharge;
-        activeCharge = null;
-
-        try {
-            const now = ctx.currentTime;
-            masterGain.gain.cancelScheduledValues(now);
-            masterGain.gain.setValueAtTime(Math.max(masterGain.gain.value, 0.001), now);
-
-            if (aborted && mainOsc) {
-                mainOsc.frequency.cancelScheduledValues(now);
-                mainOsc.frequency.setValueAtTime(Math.max(mainOsc.frequency.value, 60), now);
-                mainOsc.frequency.exponentialRampToValueAtTime(45, now + 0.09);
-                masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-            } else {
-                masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-            }
-
-            oscs.forEach((o) => {
-                try {
-                    o.stop(now + 0.11);
-                } catch (_) {}
-            });
-        } catch (_) {}
-    }
-
-    function startChargeSound(logType, durationMs = 1500) {
-        stopChargeSound(false);
-        const ctx = unlockAudio();
-        if (!ctx) return;
-
-        const t = ctx.currentTime;
-        const dur = durationMs / 1000;
-        const isPoop = logType === 'poop';
-        const isWash = logType === 'wash';
-
-        const masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(0.001, t);
-        masterGain.gain.linearRampToValueAtTime(isPoop ? 0.12 : 0.1, t + 0.1);
-        masterGain.gain.linearRampToValueAtTime(isPoop ? 0.21 : 0.18, t + dur);
-
-        const mainOsc = ctx.createOscillator();
-        const subOsc = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-
-        if (isPoop) {
-            mainOsc.type = 'sawtooth';
-            mainOsc.frequency.setValueAtTime(84, t);
-            mainOsc.frequency.exponentialRampToValueAtTime(260, t + dur);
-
-            subOsc.type = 'triangle';
-            subOsc.frequency.setValueAtTime(42, t);
-            subOsc.frequency.exponentialRampToValueAtTime(130, t + dur);
-
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(190, t);
-            filter.frequency.exponentialRampToValueAtTime(980, t + dur);
-            filter.Q.value = 2.6;
-        } else if (isWash) {
-            mainOsc.type = 'sine';
-            mainOsc.frequency.setValueAtTime(320, t);
-            mainOsc.frequency.exponentialRampToValueAtTime(980, t + dur);
-
-            subOsc.type = 'sine';
-            subOsc.frequency.setValueAtTime(480, t);
-            subOsc.frequency.exponentialRampToValueAtTime(1470, t + dur);
-
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(900, t);
-            filter.frequency.exponentialRampToValueAtTime(3400, t + dur);
-            filter.Q.value = 1.6;
-        } else {
-            mainOsc.type = 'sine';
-            mainOsc.frequency.setValueAtTime(250, t);
-            mainOsc.frequency.exponentialRampToValueAtTime(860, t + dur);
-
-            subOsc.type = 'triangle';
-            subOsc.frequency.setValueAtTime(375, t);
-            subOsc.frequency.exponentialRampToValueAtTime(1290, t + dur);
-
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(750, t);
-            filter.frequency.exponentialRampToValueAtTime(3200, t + dur);
-            filter.Q.value = 2.0;
-        }
-
-        const pulseLfo = ctx.createOscillator();
-        const pulseDepth = ctx.createGain();
-        pulseLfo.type = 'sine';
-        pulseLfo.frequency.setValueAtTime(4.5, t);
-        pulseLfo.frequency.exponentialRampToValueAtTime(18, t + dur);
-        pulseDepth.gain.setValueAtTime(0.04, t);
-
-        const subGain = ctx.createGain();
-        subGain.gain.setValueAtTime(isPoop ? 0.6 : 0.3, t);
-
-        mainOsc.connect(filter);
-        subOsc.connect(subGain).connect(filter);
-        filter.connect(masterGain).connect(ctx.destination);
-        pulseLfo.connect(pulseDepth).connect(masterGain.gain);
-
-        const oscs = [mainOsc, subOsc, pulseLfo];
-        oscs.forEach((o) => {
-            o.start(t);
-            o.stop(t + dur + 0.15);
-        });
-
-        activeCharge = { ctx, masterGain, oscs, mainOsc };
-    }
-
-    function playPoopSound() {
-        const ctx = unlockAudio();
-        if (!ctx) return;
-        const t = ctx.currentTime;
-
-        const dur = 0.56;
-        const sr = ctx.sampleRate;
-        const len = Math.floor(sr * dur);
-        const buf = ctx.createBuffer(1, len, sr);
-        const data = buf.getChannelData(0);
-
-        let phase = 0;
-        let cycleAmp = 1;
-        let noiseLp = 0;
-
-        for (let i = 0; i < len; i++) {
-            const sec = i / sr;
-            const p = sec / dur;
-
-            const flapFreq = 58 * Math.pow(0.42, p) + Math.sin(sec * 16) * 3.5;
-            phase += flapFreq / sr;
-            if (phase >= 1) {
-                phase -= 1;
-                cycleAmp = 0.8 + Math.random() * 0.34;
-            }
-
-            const pulse =
-                Math.exp(-3.6 * phase) * Math.sin(phase * Math.PI * 2) +
-                0.35 * Math.sin(phase * Math.PI * 2);
-
-            const white = Math.random() * 2 - 1;
-            noiseLp = noiseLp * 0.88 + white * 0.12;
-            const softAir = noiseLp * 0.38 * Math.exp(-2.8 * phase);
-
-            const attack = sec < 0.025 ? sec / 0.025 : 1;
-            const release = p > 0.68 ? Math.pow(1 - (p - 0.68) / 0.32, 1.5) : 1;
-
-            data[i] = Math.tanh((pulse * 1.45 * cycleAmp + softAir) * attack * release);
-        }
-
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-
-        const warmBass = ctx.createBiquadFilter();
-        warmBass.type = 'peaking';
-        warmBass.frequency.setValueAtTime(145, t);
-        warmBass.frequency.exponentialRampToValueAtTime(95, t + dur);
-        warmBass.Q.value = 1.6;
-        warmBass.gain.value = 5.5;
-
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(640, t);
-        lp.frequency.exponentialRampToValueAtTime(250, t + dur);
-        lp.Q.value = 1.2;
-
-        const masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(0.54, t);
-
-        src.connect(warmBass).connect(lp).connect(masterGain).connect(ctx.destination);
-        src.start(t);
-
-        const plopT = t + 0.45;
-        const plopOsc = ctx.createOscillator();
-        const plopGain = ctx.createGain();
-        plopOsc.type = 'sine';
-        plopOsc.frequency.setValueAtTime(170, plopT);
-        plopOsc.frequency.exponentialRampToValueAtTime(590, plopT + 0.09);
-        plopGain.gain.setValueAtTime(0.001, plopT);
-        plopGain.gain.linearRampToValueAtTime(0.36, plopT + 0.015);
-        plopGain.gain.exponentialRampToValueAtTime(0.001, plopT + 0.14);
-        plopOsc.connect(plopGain).connect(ctx.destination);
-        plopOsc.start(plopT);
-        plopOsc.stop(plopT + 0.15);
-
-        const splash = ctx.createBufferSource();
-        splash.buffer = createNoiseBuffer(ctx, 0.2);
-        const splashFilter = ctx.createBiquadFilter();
-        splashFilter.type = 'bandpass';
-        splashFilter.frequency.setValueAtTime(1150, plopT);
-        splashFilter.frequency.exponentialRampToValueAtTime(1950, plopT + 0.16);
-        splashFilter.Q.value = 1.6;
-        const splashGain = ctx.createGain();
-        splashGain.gain.setValueAtTime(0.001, plopT);
-        splashGain.gain.linearRampToValueAtTime(0.18, plopT + 0.025);
-        splashGain.gain.exponentialRampToValueAtTime(0.001, plopT + 0.2);
-        splash.connect(splashFilter).connect(splashGain).connect(ctx.destination);
-        splash.start(plopT);
-    }
-
-    function playPeeSound() {
-        const ctx = unlockAudio();
-        if (!ctx) return;
-        const t = ctx.currentTime;
-        const dur = 0.78;
-
-        const stream = ctx.createBufferSource();
-        stream.buffer = createNoiseBuffer(ctx, dur);
-
-        const bandHigh = ctx.createBiquadFilter();
-        bandHigh.type = 'bandpass';
-        bandHigh.frequency.setValueAtTime(1750, t);
-        bandHigh.frequency.linearRampToValueAtTime(2550, t + 0.32);
-        bandHigh.frequency.linearRampToValueAtTime(1650, t + dur);
-        bandHigh.Q.value = 2.8;
-
-        const bandMid = ctx.createBiquadFilter();
-        bandMid.type = 'bandpass';
-        bandMid.frequency.setValueAtTime(820, t);
-        bandMid.Q.value = 4.2;
-
-        const waterLfo = ctx.createOscillator();
-        const waterLfoGain = ctx.createGain();
-        waterLfo.frequency.setValueAtTime(14, t);
-        waterLfoGain.gain.setValueAtTime(240, t);
-        waterLfo.connect(waterLfoGain).connect(bandMid.frequency);
-
-        const streamGain = ctx.createGain();
-        streamGain.gain.setValueAtTime(0.001, t);
-        streamGain.gain.linearRampToValueAtTime(0.28, t + 0.08);
-        streamGain.gain.setValueAtTime(0.25, t + 0.52);
-        streamGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-        stream.connect(bandHigh).connect(streamGain);
-        stream.connect(bandMid).connect(streamGain);
-        streamGain.connect(ctx.destination);
-
-        stream.start(t);
-        waterLfo.start(t);
-        waterLfo.stop(t + dur);
-
-        const bubbles = [0.06, 0.14, 0.23, 0.34, 0.45, 0.56, 0.66];
-        bubbles.forEach((offset, idx) => {
-            const osc = ctx.createOscillator();
-            const g = ctx.createGain();
-            osc.type = 'sine';
-            const base = 760 + ((idx * 173) % 480);
-            osc.frequency.setValueAtTime(base, t + offset);
-            osc.frequency.exponentialRampToValueAtTime(base * 1.48, t + offset + 0.055);
-            g.gain.setValueAtTime(0.001, t + offset);
-            g.gain.linearRampToValueAtTime(0.12, t + offset + 0.012);
-            g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.07);
-            osc.connect(g).connect(ctx.destination);
-            osc.start(t + offset);
-            osc.stop(t + offset + 0.075);
-        });
-    }
-
-    function playWashSound() {
-        const ctx = unlockAudio();
-        if (!ctx) return;
-        const t = ctx.currentTime;
-        const dur = 0.85;
-
-        const spray = ctx.createBufferSource();
-        spray.buffer = createNoiseBuffer(ctx, dur);
-
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.setValueAtTime(1900, t);
-
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(5200, t);
-        lp.frequency.linearRampToValueAtTime(3400, t + dur);
-
-        const sprayGain = ctx.createGain();
-        sprayGain.gain.setValueAtTime(0.001, t);
-        sprayGain.gain.linearRampToValueAtTime(0.18, t + 0.09);
-        sprayGain.gain.setValueAtTime(0.16, t + 0.55);
-        sprayGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-        spray.connect(hp).connect(lp).connect(sprayGain).connect(ctx.destination);
-        spray.start(t);
-
-        const chimes = [
-            { freq: 880, start: 0.08 },
-            { freq: 1174.66, start: 0.2 },
-            { freq: 1567.98, start: 0.34 },
-            { freq: 2093, start: 0.48 },
-        ];
-        chimes.forEach((c) => {
-            const osc = ctx.createOscillator();
-            const g = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(c.freq, t + c.start);
-            osc.frequency.exponentialRampToValueAtTime(c.freq * 1.18, t + c.start + 0.09);
-            g.gain.setValueAtTime(0.001, t + c.start);
-            g.gain.linearRampToValueAtTime(0.11, t + c.start + 0.015);
-            g.gain.exponentialRampToValueAtTime(0.001, t + c.start + 0.14);
-            osc.connect(g).connect(ctx.destination);
-            osc.start(t + c.start);
-            osc.stop(t + c.start + 0.16);
-        });
-    }
-
-    function playJellySound(blockType = 'poop') {
-        const ctx = unlockAudio();
-        if (!ctx) return;
-        const t = ctx.currentTime;
-        const dur = 0.36;
-        const pitchVar = 0.92 + Math.random() * 0.18;
-
-        const isWash = blockType === 'wash';
-        const isPee = blockType === 'pee';
-
-        const baseFreq = (isWash ? 380 : isPee ? 320 : 215) * pitchVar;
-        const peakFreq = (isWash ? 640 : isPee ? 540 : 375) * pitchVar;
-        const settleFreq = (isWash ? 440 : isPee ? 380 : 255) * pitchVar;
-
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(baseFreq, t);
-        osc.frequency.exponentialRampToValueAtTime(peakFreq, t + 0.065);
-        osc.frequency.exponentialRampToValueAtTime(settleFreq, t + dur);
-
-        const lfo = ctx.createOscillator();
-        const lfoDepth = ctx.createGain();
-        lfo.type = 'sine';
-        lfo.frequency.setValueAtTime(isPee || isWash ? 24 : 18, t);
-        lfoDepth.gain.setValueAtTime(isPee || isWash ? 62 : 46, t);
-        lfoDepth.gain.exponentialRampToValueAtTime(4, t + dur);
-        lfo.connect(lfoDepth).connect(osc.frequency);
-
-        const overtone = ctx.createOscillator();
-        const overGain = ctx.createGain();
-        overtone.type = 'triangle';
-        overtone.frequency.setValueAtTime(baseFreq * 1.5, t);
-        overtone.frequency.exponentialRampToValueAtTime(peakFreq * 1.35, t + 0.07);
-        overtone.frequency.exponentialRampToValueAtTime(settleFreq * 1.25, t + dur);
-        overGain.gain.setValueAtTime(0.08, t);
-        overGain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-
-        const mainGain = ctx.createGain();
-        mainGain.gain.setValueAtTime(0.001, t);
-        mainGain.gain.linearRampToValueAtTime(0.28, t + 0.015);
-        mainGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-        const lpf = ctx.createBiquadFilter();
-        lpf.type = 'lowpass';
-        lpf.frequency.setValueAtTime(isWash ? 2200 : isPee ? 1900 : 1200, t);
-
-        osc.connect(mainGain).connect(lpf).connect(ctx.destination);
-        overtone.connect(overGain).connect(lpf);
-
-        const squish = ctx.createBufferSource();
-        squish.buffer = createNoiseBuffer(ctx, 0.075);
-        const sqFilter = ctx.createBiquadFilter();
-        sqFilter.type = 'bandpass';
-        sqFilter.frequency.setValueAtTime(isPee || isWash ? 1600 : 920, t);
-        sqFilter.frequency.exponentialRampToValueAtTime(isPee || isWash ? 2600 : 1500, t + 0.07);
-        sqFilter.Q.value = 3.2;
-        const sqGain = ctx.createGain();
-        sqGain.gain.setValueAtTime(0.12, t);
-        sqGain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
-        squish.connect(sqFilter).connect(sqGain).connect(ctx.destination);
-
-        osc.start(t);
-        lfo.start(t);
-        overtone.start(t);
-        squish.start(t);
-
-        osc.stop(t + dur + 0.02);
-        lfo.stop(t + dur + 0.02);
-        overtone.stop(t + 0.24);
-    }
-
-    function playComboSound(comboType = 'poop_pee') {
-        const ctx = unlockAudio();
-        if (!ctx) return;
-        const t = ctx.currentTime;
-
-        if (comboType === 'pee_wash') {
-            // Combo en la ducha: burbujeo brillante + arpegio fresco
-            const notes = [587.33, 739.99, 880, 1174.66, 1479.98];
-            notes.forEach((freq, idx) => {
-                const osc = ctx.createOscillator();
-                const g = ctx.createGain();
-                const start = t + idx * 0.07;
-                const dur = idx === notes.length - 1 ? 0.5 : 0.14;
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(freq, start);
-                osc.frequency.exponentialRampToValueAtTime(freq * 1.05, start + dur);
-
-                g.gain.setValueAtTime(0.001, start);
-                g.gain.linearRampToValueAtTime(0.2, start + 0.015);
-                g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-                osc.connect(g).connect(ctx.destination);
-                osc.start(start);
-                osc.stop(start + dur + 0.02);
-            });
-            return;
-        }
-
-        // Combo clásico Poop + Pee
-        const boom = ctx.createOscillator();
-        const boomG = ctx.createGain();
-        boom.type = 'sine';
-        boom.frequency.setValueAtTime(140, t);
-        boom.frequency.exponentialRampToValueAtTime(42, t + 0.28);
-        boomG.gain.setValueAtTime(0.38, t);
-        boomG.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-        boom.connect(boomG).connect(ctx.destination);
-        boom.start(t);
-        boom.stop(t + 0.32);
-
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const g = ctx.createGain();
-            const start = t + 0.05 + idx * 0.08;
-            const dur = idx === notes.length - 1 ? 0.46 : 0.14;
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(freq, start);
-
-            const lpf = ctx.createBiquadFilter();
-            lpf.type = 'lowpass';
-            lpf.frequency.value = 3200;
-
-            g.gain.setValueAtTime(0.15, start);
-            g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-            osc.connect(lpf).connect(g).connect(ctx.destination);
-            osc.start(start);
-            osc.stop(start + dur + 0.02);
-        });
-    }
-
-    function playAchievementSound() {
-        const ctx = unlockAudio();
-        if (!ctx) return;
-        const t = ctx.currentTime;
-
-        const melody = [
-            { freq: 783.99, start: 0.0, dur: 0.085, vol: 0.18 },
-            { freq: 987.77, start: 0.09, dur: 0.085, vol: 0.18 },
-            { freq: 1174.66, start: 0.18, dur: 0.085, vol: 0.19 },
-            { freq: 1567.98, start: 0.27, dur: 0.48, vol: 0.21 },
-        ];
-
-        const masterFilter = ctx.createBiquadFilter();
-        masterFilter.type = 'lowpass';
-        masterFilter.frequency.value = 4600;
-        masterFilter.connect(ctx.destination);
-
-        melody.forEach((n, idx) => {
-            const osc = ctx.createOscillator();
-            const g = ctx.createGain();
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(n.freq, t + n.start);
-
-            g.gain.setValueAtTime(0.001, t + n.start);
-            g.gain.linearRampToValueAtTime(n.vol, t + n.start + 0.01);
-            if (idx === melody.length - 1) {
-                g.gain.setValueAtTime(n.vol, t + n.start + 0.16);
-                g.gain.exponentialRampToValueAtTime(0.001, t + n.start + n.dur);
-            } else {
-                g.gain.exponentialRampToValueAtTime(0.001, t + n.start + n.dur);
-            }
-
-            osc.connect(g).connect(masterFilter);
-            osc.start(t + n.start);
-            osc.stop(t + n.start + n.dur + 0.02);
-
-            if (idx === melody.length - 1) {
-                const sub = ctx.createOscillator();
-                const subG = ctx.createGain();
-                sub.type = 'triangle';
-                sub.frequency.setValueAtTime(n.freq / 2, t + n.start);
-                subG.gain.setValueAtTime(0.14, t + n.start);
-                subG.gain.exponentialRampToValueAtTime(0.001, t + n.start + n.dur);
-                sub.connect(subG).connect(masterFilter);
-                sub.start(t + n.start);
-                sub.stop(t + n.start + n.dur + 0.02);
-            }
-        });
-    }
-
-    // =========================================================
-    // 4. Campana de notificaciones persistente + Modal contraseña
+    // 3. Campana de notificaciones persistente + Modal contraseña
     // =========================================================
     const socialRootEl = document.getElementById('socialRoot');
     const hasSocialLive = Boolean(socialRootEl && socialRootEl.dataset.liveUrl);
@@ -941,7 +449,6 @@
         }).join('');
     }
 
-    // Cargar historial inicial incrustado en base.html
     const initNotifsEl = document.getElementById('initialNotificationsData');
     if (initNotifsEl) {
         try {
@@ -959,7 +466,6 @@
 
         async function openNotifPopover() {
             triggerVibrate(10);
-            playPopSound(620);
             notifPopover.classList.remove('hidden');
             notifBellBtn.classList.add('is-open');
             notifBellBtn.setAttribute('aria-expanded', 'true');
@@ -967,7 +473,7 @@
             if (window.gsap && !prefersReducedMotion) {
                 gsap.fromTo(
                     notifPopover,
-                    { opacity: 0, y: -10, scale: 0.94 },
+                    { opacity: 0, y: -12, scale: 0.95 },
                     { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'back.out(1.6)' }
                 );
             }
@@ -1104,7 +610,7 @@
     }
 
     // =========================================================
-    // 5. Historias corrientes: Me gusta (= Guardar) + Compartir por enlace
+    // 4. Historias corrientes: Me gusta (= Guardar) + Compartir enlace
     // =========================================================
     function syncLikedTabCard(sourceCard, liked) {
         const likedGrid = document.getElementById('talesLikedGrid');
@@ -1119,6 +625,7 @@
             if (emptyNote) emptyNote.remove();
 
             const clone = sourceCard.cloneNode(true);
+            delete clone.dataset.kineticBound;
             const likeBtn = clone.querySelector('.js-tale-like');
             if (likeBtn) {
                 likeBtn.classList.add('is-active');
@@ -1126,6 +633,7 @@
                 likeBtn.setAttribute('aria-label', 'Quitar Me gusta');
             }
             likedGrid.prepend(clone);
+            bindKineticCards(likedGrid);
         } else if (existingInLiked) {
             existingInLiked.remove();
             if (!likedGrid.querySelector('.tale-card')) {
@@ -1155,7 +663,6 @@
                 const card = likeBtn.closest('.tale-card');
                 const taleId = card ? card.dataset.taleId : null;
 
-                // Sincronizar todos los botones de esa historia visibles en la página
                 const targets = taleId
                     ? document.querySelectorAll(`.tale-card[data-tale-id="${taleId}"] .js-tale-like`)
                     : [likeBtn];
@@ -1167,21 +674,18 @@
                 });
 
                 if (data.liked) {
-                    playPopSound(680);
                     const rect = likeBtn.getBoundingClientRect();
                     fireConfetti({
-                        particleCount: 16,
-                        spread: 48,
-                        startVelocity: 22,
+                        particleCount: 18,
+                        spread: 52,
+                        startVelocity: 24,
                         scalar: 0.72,
-                        colors: ['#f91880', '#ffd43b', '#ff85b3'],
+                        colors: ['#ff2e88', '#ffd43b', '#00d4a4'],
                         origin: {
                             x: (rect.left + rect.width / 2) / window.innerWidth,
                             y: (rect.top + rect.height / 2) / window.innerHeight,
                         },
                     });
-                } else {
-                    playPopSound(380);
                 }
 
                 const likedCountEl = document.getElementById('likedTalesCount');
@@ -1225,7 +729,6 @@
             const relUrl = shareBtn.dataset.shareUrl;
             if (!relUrl) return;
             triggerVibrate(14);
-            playPopSound(560);
 
             const fullUrl = new URL(relUrl, window.location.origin).href;
             const isTouch = window.matchMedia('(pointer: coarse)').matches;
@@ -1259,7 +762,6 @@
         document.querySelectorAll('[data-tales-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
-                playPopSound(540);
                 const tab = btn.dataset.talesTab;
                 document.querySelectorAll('[data-tales-tab]').forEach((b) => b.classList.toggle('active', b === btn));
                 if (explorePanel) explorePanel.classList.toggle('hidden', tab !== 'explore');
@@ -1300,7 +802,7 @@
     });
 
     // =========================================================
-    // 6. Efectos visuales reales (Poop, Pee, Wash y los 2 COMBOS)
+    // 5. Efectos visuales reales (Poop, Pee, Wash y los 2 COMBOS)
     // =========================================================
     function spawnSingleBurst(btn, logType) {
         if (!window.gsap || prefersReducedMotion) return;
@@ -1389,12 +891,12 @@
         triggerVibrate([55, 35, 85, 35, 130]);
 
         fireConfetti({
-            particleCount: 75,
+            particleCount: 80,
             spread: 100,
-            startVelocity: 42,
+            startVelocity: 44,
             colors: isShower
-                ? ['#5eead4', '#38bdf8', '#fde047', '#ffffff']
-                : ['#ffd43b', '#f97316', '#915226', '#38bdf8'],
+                ? ['#00d4a4', '#3b82f6', '#ffd43b', '#ffffff']
+                : ['#ff6b2b', '#ffd43b', '#7a421c', '#3b82f6'],
             origin: { y: 0.52 },
         });
 
@@ -1521,7 +1023,7 @@
     }
 
     // =========================================================
-    // 7. Pestañas Login / Registro (auth.html)
+    // 6. Pestañas Login / Registro (auth.html)
     // =========================================================
     const authButtons = document.querySelectorAll('[data-auth-tab]');
     if (authButtons.length) {
@@ -1531,7 +1033,6 @@
         authButtons.forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
-                playPopSound(520);
                 const target = btn.dataset.authTab;
                 authButtons.forEach((b) => b.classList.toggle('active', b === btn));
                 loginForm.classList.toggle('hidden', target !== 'login');
@@ -1541,7 +1042,7 @@
     }
 
     // =========================================================
-    // 8. Pantalla Principal (Trono): 1,5s hold, Métricas, Horarios fija e Historias
+    // 7. Pantalla Principal (Trono): 1,5s hold, Métricas, Horarios fija e Historias
     // =========================================================
     const dashboardRoot = document.getElementById('dashboardRoot');
     if (dashboardRoot) {
@@ -1654,7 +1155,6 @@
         locationBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
-                playPopSound(520);
                 rateState.location = btn.dataset.location;
                 locationBtns.forEach((b) => {
                     const active = b === btn;
@@ -1667,9 +1167,7 @@
         satBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(12);
-                const val = Number(btn.dataset.sat);
-                playPopSound(420 + val * 65);
-                rateState.satisfaction = val;
+                rateState.satisfaction = Number(btn.dataset.sat);
                 satBtns.forEach((b) => b.classList.toggle('active', b === btn));
                 syncSaveDetailsButton();
             });
@@ -1678,7 +1176,6 @@
         if (toggleTaleBtn && taleInputWrap) {
             toggleTaleBtn.addEventListener('click', () => {
                 triggerVibrate(10);
-                playPopSound(560);
                 taleInputWrap.classList.toggle('hidden');
                 if (!taleInputWrap.classList.contains('hidden') && taleTextarea && !taleTextarea.disabled) {
                     taleTextarea.focus();
@@ -1920,7 +1417,6 @@
         document.querySelectorAll('[data-metric-mode]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
-                playPopSound(540);
                 document.querySelectorAll('[data-metric-mode]').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 renderMetrics(btn.dataset.metricMode);
@@ -1930,7 +1426,6 @@
         document.querySelectorAll('[data-ach-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
-                playPopSound(580);
                 const tab = btn.dataset.achTab;
                 document.querySelectorAll('[data-ach-tab]').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
@@ -1975,21 +1470,13 @@
                     updateBellBadge(data.unread_notifications_count, { ringIfIncreased: true });
                 }
 
-                if (logType === 'poop') {
-                    playPoopSound();
-                } else if (logType === 'wash') {
-                    playWashSound();
-                } else {
-                    playPeeSound();
-                }
                 spawnSingleBurst(btn, logType);
 
                 if (data.combo) {
                     const comboKind = data.combo_type || 'poop_pee';
                     setTimeout(() => {
-                        playComboSound(comboKind);
                         triggerComboExplosion(comboKind);
-                    }, 880);
+                    }, 780);
                 }
 
                 if (logType === 'poop') {
@@ -2002,11 +1489,10 @@
 
                 if (data.new_achievements && data.new_achievements.length) {
                     const counterEl = document.getElementById('unlockedCounter');
-                    const achDelay = data.combo ? 1950 : 780;
+                    const achDelay = data.combo ? 1950 : 720;
                     setTimeout(() => {
                         triggerVibrate([25, 25, 25, 25, 75]);
-                        playAchievementSound();
-                        fireConfetti({ particleCount: 55, spread: 85, origin: { y: 0.65 } });
+                        fireConfetti({ particleCount: 60, spread: 88, origin: { y: 0.65 } });
                     }, achDelay);
 
                     data.new_achievements.forEach((ach) => {
@@ -2040,15 +1526,12 @@
             let isHolding = false;
             let nextHapticIdx = 0;
 
-            function resetHold(aborted = false) {
+            function resetHold() {
                 if (rafId) {
                     cancelAnimationFrame(rafId);
                     rafId = null;
                 }
-                if (isHolding) {
-                    stopChargeSound(aborted);
-                    isHolding = false;
-                }
+                isHolding = false;
                 nextHapticIdx = 0;
                 btn.classList.remove('is-holding');
                 btn.style.setProperty('--hold-pct', '0%');
@@ -2066,7 +1549,7 @@
 
                 if (progress >= 1) {
                     completed = true;
-                    resetHold(false);
+                    resetHold();
                     submitLog(btn, logType);
                     return;
                 }
@@ -2076,19 +1559,17 @@
             function startHold(e) {
                 if (btn.disabled) return;
                 if (e.button !== undefined && e.button !== 0) return;
-                unlockAudio();
                 completed = false;
                 isHolding = true;
                 nextHapticIdx = 0;
                 startTime = performance.now();
                 btn.classList.add('is-holding');
-                startChargeSound(logType, HOLD_DURATION_MS);
                 triggerVibrate(18);
                 rafId = requestAnimationFrame(step);
             }
 
             function cancelHold() {
-                if (!completed && isHolding) resetHold(true);
+                if (!completed && isHolding) resetHold();
             }
 
             btn.addEventListener('pointerdown', startHold);
@@ -2097,8 +1578,6 @@
             btn.addEventListener('pointercancel', cancelHold);
             btn.addEventListener('contextmenu', (e) => e.preventDefault());
         });
-
-        window.addEventListener('blur', () => stopChargeSound(true));
 
         function prependRecentLog(log) {
             const list = document.getElementById('recentLogsList');
@@ -2125,7 +1604,7 @@
             `;
             list.prepend(li);
             if (window.gsap && !prefersReducedMotion) {
-                gsap.fromTo(li, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.3, ease: 'back.out(1.4)' });
+                gsap.fromTo(li, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' });
             }
             bindDeleteButton(li.querySelector('.delete-log-btn'));
         }
@@ -2180,7 +1659,7 @@
     }
 
     // =========================================================
-    // 9. Pantalla Social: Bloques 3D + Bloque amarillo en Poop + Auto-refresh
+    // 8. Baño Público (Social): Bloques 3D + Bloque amarillo en Poop + Auto-refresh
     // =========================================================
     if (socialRootEl) {
         const apiUrl = socialRootEl.dataset.apiUrl;
@@ -2380,8 +1859,7 @@
             }
         }
 
-        function squishBlock(blockWrap, stackBlocks, clickedIndex, blockType) {
-            playJellySound(blockType);
+        function squishBlock(blockWrap, stackBlocks, clickedIndex) {
             triggerVibrate([18, 22, 12]);
             if (!window.gsap) return;
 
@@ -2533,7 +2011,7 @@
                         wrap.innerHTML = buildSquishyBlockHtml(blockType, blk);
 
                         wrap.addEventListener('click', () => {
-                            squishBlock(wrap, blockWraps, blkIdx, blockType);
+                            squishBlock(wrap, blockWraps, blkIdx);
                         });
 
                         if (isFinePointer) {
@@ -2882,7 +2360,6 @@
                 const btn = e.target.closest('.scope-pill');
                 if (!btn) return;
                 triggerVibrate(10);
-                playPopSound(540);
                 scopePillsEl.querySelectorAll('.scope-pill').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 state.scope = btn.dataset.scope;
@@ -2894,7 +2371,6 @@
         document.querySelectorAll('[data-social-type]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
-                playPopSound(560);
                 document.querySelectorAll('[data-social-type]').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 state.type = btn.dataset.socialType;
@@ -2933,7 +2409,6 @@
         if (groupCodeBadge) {
             groupCodeBadge.addEventListener('click', async () => {
                 triggerVibrate(14);
-                playPopSound(620);
                 const code = groupCodeValue.textContent.trim();
                 if (!code) return;
                 try {
