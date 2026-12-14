@@ -2,8 +2,11 @@
     'use strict';
 
     // =========================================================
-    // 1. Utilidades: escape HTML, vibración háptica y SweetAlert2
+    // 1. Utilidades: escape HTML, vibración, confeti y SweetAlert2
     // =========================================================
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
     function escapeHtml(str) {
         return String(str ?? '')
             .replace(/&/g, '&amp;')
@@ -21,34 +24,124 @@
         } catch (_) {}
     }
 
+    function fireConfetti(options = {}) {
+        if (prefersReducedMotion || typeof window.confetti !== 'function') return;
+        try {
+            window.confetti({
+                particleCount: 42,
+                spread: 68,
+                origin: { y: 0.62 },
+                disableForReducedMotion: true,
+                ...options,
+            });
+        } catch (_) {}
+    }
+
     const swalBaseConfig = {
-        background: '#161026',
-        color: '#faf7ff',
+        background: '#18102b',
+        color: '#fcfaff',
         buttonsStyling: false,
         customClass: {
             popup: 'kk-swal-popup',
             title: 'kk-swal-title',
             htmlContainer: 'kk-swal-html',
+            actions: 'kk-swal-actions',
             confirmButton: 'kk-swal-confirm',
             cancelButton: 'kk-swal-cancel',
         },
     };
 
-    async function kkConfirm({ title, text, confirmText = 'Confirmar', cancelText = 'Cancelar', icon = 'warning' }) {
+    async function kkConfirm({
+        title,
+        text = '',
+        html = null,
+        confirmText = 'Confirmar',
+        cancelText = 'Cancelar',
+        icon = 'warning',
+    }) {
         if (!window.Swal) {
             return window.confirm(text || title);
         }
-        const result = await window.Swal.fire({
+        const opts = {
             ...swalBaseConfig,
             title,
-            text,
-            icon,
             showCancelButton: true,
             confirmButtonText: confirmText,
             cancelButtonText: cancelText,
             reverseButtons: true,
-        });
+        };
+        if (html) {
+            opts.html = html;
+        } else {
+            opts.text = text;
+            opts.icon = icon;
+        }
+        const result = await window.Swal.fire(opts);
         return Boolean(result.isConfirmed);
+    }
+
+    function buildSadDeleteHtml(logType, timeText) {
+        const timeChip = timeText ? `<span class="kk-sad-time-chip">${escapeHtml(timeText)}</span>` : '';
+
+        if (logType === 'poop') {
+            return `
+                <div class="kk-sad-icon-wrap">
+                    <svg class="kk-sad-svg" viewBox="0 0 100 100" aria-hidden="true">
+                        <ellipse cx="50" cy="90" rx="34" ry="6" fill="rgba(0,0,0,0.42)"/>
+                        <path d="M50 12 C57 12 58 21 53 25 C67 25 74 35 71 45 C82 48 86 59 81 69 C88 74 85 86 73 87 L27 87 C15 86 12 74 19 69 C14 59 18 48 29 45 C26 35 33 25 47 25 C43 21 44 12 50 12 Z"
+                              fill="#74401d" stroke="#3c1d0a" stroke-width="3.2" stroke-linejoin="round"/>
+                        <path d="M35 47 C40 43 45 43 48 45" fill="none" stroke="#2c1306" stroke-width="2.6" stroke-linecap="round"/>
+                        <path d="M65 47 C60 43 55 43 52 45" fill="none" stroke="#2c1306" stroke-width="2.6" stroke-linecap="round"/>
+                        <circle cx="40" cy="56" r="5" fill="#1e0d04"/>
+                        <circle cx="60" cy="56" r="5" fill="#1e0d04"/>
+                        <circle cx="38.5" cy="54" r="1.7" fill="#ffffff"/>
+                        <circle cx="58.5" cy="54" r="1.7" fill="#ffffff"/>
+                        <path d="M40 73 Q50 64 60 73" fill="none" stroke="#1e0d04" stroke-width="3.4" stroke-linecap="round"/>
+                        <path class="kk-sad-tear" d="M34 62 C34 62 30 68 30 71 C30 73.5 31.8 75 34 75 C36.2 75 38 73.5 38 71 C38 68 34 62 34 62 Z" fill="#67e8f9"/>
+                    </svg>
+                    ${timeChip}
+                </div>
+            `;
+        }
+
+        if (logType === 'wash') {
+            return `
+                <div class="kk-sad-icon-wrap">
+                    <svg class="kk-sad-svg" viewBox="0 0 100 100" aria-hidden="true">
+                        <ellipse cx="50" cy="91" rx="30" ry="5.5" fill="rgba(0,0,0,0.42)"/>
+                        <path d="M22 18 L48 18 Q58 18 58 28 L58 34" fill="none" stroke="#99f6e4" stroke-width="7" stroke-linecap="round"/>
+                        <path d="M32 36 C32 28 68 28 68 36 L76 54 C77 58 74 62 69 62 L31 62 C26 62 23 58 24 54 Z"
+                              fill="#14b8a6" stroke="#0b4f4a" stroke-width="3.2" stroke-linejoin="round"/>
+                        <circle cx="42" cy="46" r="4.2" fill="#072c2a"/>
+                        <circle cx="58" cy="46" r="4.2" fill="#072c2a"/>
+                        <circle cx="40.8" cy="44.5" r="1.4" fill="#ffffff"/>
+                        <circle cx="56.8" cy="44.5" r="1.4" fill="#ffffff"/>
+                        <path d="M43 56 Q50 50 57 56" fill="none" stroke="#072c2a" stroke-width="3" stroke-linecap="round"/>
+                        <path class="kk-sad-tear" d="M37 67 C37 67 33 74 33 77 C33 79.5 34.8 81 37 81 C39.2 81 41 79.5 41 77 C41 74 37 67 37 67 Z" fill="#67e8f9"/>
+                        <path class="kk-sad-tear" style="animation-delay: 0.45s" d="M63 67 C63 67 59 74 59 77 C59 79.5 60.8 81 63 81 C65.2 81 67 79.5 67 77 C67 74 63 67 63 67 Z" fill="#99f6e4"/>
+                    </svg>
+                    ${timeChip}
+                </div>
+            `;
+        }
+
+        return `
+            <div class="kk-sad-icon-wrap">
+                <svg class="kk-sad-svg" viewBox="0 0 100 100" aria-hidden="true">
+                    <ellipse cx="50" cy="91" rx="28" ry="5.5" fill="rgba(0,0,0,0.42)"/>
+                    <path d="M50 10 C50 10 22 44 22 63 C22 79 34.5 88 50 88 C65.5 88 78 79 78 63 C78 44 50 10 50 10 Z"
+                          fill="#38bdf8" stroke="#075985" stroke-width="3.2" stroke-linejoin="round"/>
+                    <ellipse cx="38" cy="45" rx="4.5" ry="9" transform="rotate(20 38 45)" fill="rgba(255,255,255,0.42)"/>
+                    <circle cx="40" cy="60" r="4.6" fill="#082f49"/>
+                    <circle cx="60" cy="60" r="4.6" fill="#082f49"/>
+                    <circle cx="38.5" cy="58.4" r="1.5" fill="#ffffff"/>
+                    <circle cx="58.5" cy="58.4" r="1.5" fill="#ffffff"/>
+                    <path d="M40 75 Q50 67 60 75" fill="none" stroke="#082f49" stroke-width="3.2" stroke-linecap="round"/>
+                    <path class="kk-sad-tear" d="M66 65 C66 65 62 71 62 74 C62 76.2 63.8 78 66 78 C68.2 78 70 76.2 70 74 C70 71 66 65 66 65 Z" fill="#e0f2fe"/>
+                </svg>
+                ${timeChip}
+            </div>
+        `;
     }
 
     function showToast(title, body, isAchievement = false, iconType = null) {
@@ -62,8 +155,8 @@
                 icon: iconType || (isAchievement ? 'success' : 'info'),
                 title,
                 text: body || '',
-                background: '#1a132c',
-                color: '#faf7ff',
+                background: '#1b1330',
+                color: '#fcfaff',
                 customClass: {
                     popup: 'kk-swal-toast',
                     title: 'kk-swal-title',
@@ -130,42 +223,116 @@
     });
 
     // =========================================================
-    // 2. Modal de Cambiar contraseña en Perfil
+    // 2. Motor cinético fluido (estilo estudio creativo, GPU-only)
     // =========================================================
-    const passwordModal = document.getElementById('passwordModal');
-    const openPasswordBtn = document.getElementById('openPasswordModalBtn');
-    if (passwordModal && openPasswordBtn) {
-        const closeBtn = document.getElementById('closePasswordModalBtn');
-        const cancelBtn = document.getElementById('cancelPasswordModalBtn');
+    function initKineticEngine() {
+        if (prefersReducedMotion) return;
 
-        function openModal() {
-            triggerVibrate(12);
-            passwordModal.classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            const card = passwordModal.querySelector('.kk-modal-card');
-            if (window.gsap && card) {
-                gsap.fromTo(card, { opacity: 0, y: 18, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power2.out' });
+        // Aura suave siguiendo el ratón en escritorio
+        const aura = document.getElementById('cursorAura');
+        if (aura && isFinePointer && window.gsap) {
+            const moveX = gsap.quickTo(aura, 'x', { duration: 0.45, ease: 'power3.out' });
+            const moveY = gsap.quickTo(aura, 'y', { duration: 0.45, ease: 'power3.out' });
+            let auraShown = false;
+
+            window.addEventListener('pointermove', (e) => {
+                if (!auraShown) {
+                    aura.style.opacity = '1';
+                    auraShown = true;
+                }
+                moveX(e.clientX - 140);
+                moveY(e.clientY - 140);
+            }, { passive: true });
+
+            document.addEventListener('pointerleave', () => {
+                aura.style.opacity = '0';
+                auraShown = false;
+            });
+        }
+
+        // Spotlight suave en tarjetas
+        if (isFinePointer) {
+            document.querySelectorAll('.spotlight-card').forEach((card) => {
+                card.addEventListener('pointermove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+                    card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+                }, { passive: true });
+            });
+        }
+
+        // Tarjetas táctiles con inclinación fluida + rebote elástico al salir
+        if (isFinePointer && window.gsap) {
+            document.querySelectorAll('.kinetic-card').forEach((card) => {
+                if (card.dataset.kineticBound === '1') return;
+                card.dataset.kineticBound = '1';
+
+                card.addEventListener('pointermove', (e) => {
+                    if (card.classList.contains('is-holding')) return;
+                    const rect = card.getBoundingClientRect();
+                    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+                    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+                    gsap.to(card, {
+                        rotateX: -ny * 6.5,
+                        rotateY: nx * 6.5,
+                        y: -3,
+                        transformPerspective: 900,
+                        duration: 0.32,
+                        ease: 'power2.out',
+                        overwrite: 'auto',
+                    });
+                }, { passive: true });
+
+                card.addEventListener('pointerleave', () => {
+                    gsap.to(card, {
+                        rotateX: 0,
+                        rotateY: 0,
+                        y: 0,
+                        duration: 0.65,
+                        ease: 'elastic.out(1, 0.45)',
+                        overwrite: 'auto',
+                    });
+                });
+            });
+
+            // Elementos magnéticos en barra superior
+            document.querySelectorAll('.magnetic-el').forEach((el) => {
+                el.addEventListener('pointermove', (e) => {
+                    const rect = el.getBoundingClientRect();
+                    const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.24;
+                    const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.24;
+                    gsap.to(el, { x: dx, y: dy, duration: 0.28, ease: 'power2.out', overwrite: 'auto' });
+                }, { passive: true });
+
+                el.addEventListener('pointerleave', () => {
+                    gsap.to(el, { x: 0, y: 0, duration: 0.6, ease: 'elastic.out(1.1, 0.4)', overwrite: 'auto' });
+                });
+            });
+
+            // Entrada escalonada juguetona al cargar cada pantalla
+            const entranceTargets = document.querySelectorAll('.page-shell .quick-log-btn, .page-shell .bento-card:not(.hidden)');
+            if (entranceTargets.length) {
+                gsap.fromTo(
+                    entranceTargets,
+                    { opacity: 0, y: 18, scale: 0.97 },
+                    {
+                        opacity: 1,
+                        y: 0,
+                        scale: 1,
+                        duration: 0.46,
+                        stagger: 0.045,
+                        ease: 'back.out(1.25)',
+                        clearProps: 'transform,opacity',
+                    }
+                );
             }
         }
-
-        function closeModal() {
-            passwordModal.classList.add('hidden');
-            document.body.style.overflow = '';
-        }
-
-        openPasswordBtn.addEventListener('click', openModal);
-        if (closeBtn) closeBtn.addEventListener('click', closeModal);
-        if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
-        passwordModal.addEventListener('click', (e) => {
-            if (e.target === passwordModal) closeModal();
-        });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !passwordModal.classList.contains('hidden')) closeModal();
-        });
     }
 
+    initKineticEngine();
+
     // =========================================================
-    // 3. Sintetizador de sonidos (Carga, Poop suave, Pee, Wash, Gelatina, Combo, Logro)
+    // 3. Sintetizador de sonidos (Carga 1,5s, Poop suave, Pee, Wash, Gelatina, Combos, Pop, Logro)
     // =========================================================
     let audioCtx = null;
     let activeCharge = null;
@@ -186,6 +353,23 @@
             data[i] = Math.random() * 2 - 1;
         }
         return buf;
+    }
+
+    function playPopSound(pitch = 520) {
+        const ctx = unlockAudio();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(pitch, t);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 1.55, t + 0.065);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.09, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.09);
     }
 
     function stopChargeSound(aborted = false) {
@@ -215,7 +399,7 @@
         } catch (_) {}
     }
 
-    function startChargeSound(logType, durationMs = 2000) {
+    function startChargeSound(logType, durationMs = 1500) {
         stopChargeSound(false);
         const ctx = unlockAudio();
         if (!ctx) return;
@@ -227,7 +411,7 @@
 
         const masterGain = ctx.createGain();
         masterGain.gain.setValueAtTime(0.001, t);
-        masterGain.gain.linearRampToValueAtTime(isPoop ? 0.12 : 0.1, t + 0.12);
+        masterGain.gain.linearRampToValueAtTime(isPoop ? 0.12 : 0.1, t + 0.1);
         masterGain.gain.linearRampToValueAtTime(isPoop ? 0.21 : 0.18, t + dur);
 
         const mainOsc = ctx.createOscillator();
@@ -278,8 +462,8 @@
         const pulseLfo = ctx.createOscillator();
         const pulseDepth = ctx.createGain();
         pulseLfo.type = 'sine';
-        pulseLfo.frequency.setValueAtTime(4, t);
-        pulseLfo.frequency.exponentialRampToValueAtTime(17, t + dur);
+        pulseLfo.frequency.setValueAtTime(4.5, t);
+        pulseLfo.frequency.exponentialRampToValueAtTime(18, t + dur);
         pulseDepth.gain.setValueAtTime(0.04, t);
 
         const subGain = ctx.createGain();
@@ -566,11 +750,34 @@
         overtone.stop(t + 0.24);
     }
 
-    function playComboSound() {
+    function playComboSound(comboType = 'poop_pee') {
         const ctx = unlockAudio();
         if (!ctx) return;
         const t = ctx.currentTime;
 
+        if (comboType === 'pee_wash') {
+            // Combo en la ducha: burbujeo brillante + arpegio fresco
+            const notes = [587.33, 739.99, 880, 1174.66, 1479.98];
+            notes.forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                const start = t + idx * 0.07;
+                const dur = idx === notes.length - 1 ? 0.5 : 0.14;
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, start);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.05, start + dur);
+
+                g.gain.setValueAtTime(0.001, start);
+                g.gain.linearRampToValueAtTime(0.2, start + 0.015);
+                g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+                osc.connect(g).connect(ctx.destination);
+                osc.start(start);
+                osc.stop(start + dur + 0.02);
+            });
+            return;
+        }
+
+        // Combo clásico Poop + Pee
         const boom = ctx.createOscillator();
         const boomG = ctx.createGain();
         boom.type = 'sine';
@@ -654,23 +861,25 @@
     }
 
     // =========================================================
-    // 4. Spotlight, Notificaciones globales y Acciones Toilet Tales
+    // 4. Campana de notificaciones persistente + Modal contraseña
     // =========================================================
-    if (window.matchMedia('(hover: hover)').matches) {
-        document.querySelectorAll('.spotlight-card').forEach((card) => {
-            card.addEventListener('pointermove', (e) => {
-                const rect = card.getBoundingClientRect();
-                card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-                card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-            });
-        });
-    }
-
     const socialRootEl = document.getElementById('socialRoot');
     const hasSocialLive = Boolean(socialRootEl && socialRootEl.dataset.liveUrl);
     const notifUrl = document.body.dataset.notifUrl;
+    const notifReadUrl = document.body.dataset.notifReadUrl;
+    const notifClearUrl = document.body.dataset.notifClearUrl;
     const globalCsrf = document.body.dataset.csrf;
+
     const navNotifBadge = document.getElementById('navNotifBadge');
+    const notifWrap = document.getElementById('notifWrap');
+    const notifBellBtn = document.getElementById('notifBellBtn');
+    const notifBellBadge = document.getElementById('notifBellBadge');
+    const notifPopover = document.getElementById('notifPopover');
+    const notifHistoryList = document.getElementById('notifHistoryList');
+    const clearNotifsBtn = document.getElementById('clearNotifsBtn');
+
+    let currentUnreadCount = notifBellBadge ? Number(notifBellBadge.textContent) || 0 : 0;
+    let lastNotifsSig = '';
 
     function updateNavBadge(count) {
         if (!navNotifBadge) return;
@@ -679,6 +888,138 @@
             navNotifBadge.classList.remove('hidden');
         } else {
             navNotifBadge.classList.add('hidden');
+        }
+    }
+
+    function updateBellBadge(count, { ringIfIncreased = false } = {}) {
+        const nextCount = Number(count) || 0;
+        if (ringIfIncreased && nextCount > currentUnreadCount && notifBellBtn) {
+            notifBellBtn.classList.remove('has-ring');
+            void notifBellBtn.offsetWidth;
+            notifBellBtn.classList.add('has-ring');
+        }
+        currentUnreadCount = nextCount;
+        if (!notifBellBadge) return;
+        if (nextCount > 0) {
+            notifBellBadge.textContent = nextCount > 99 ? '99+' : String(nextCount);
+            notifBellBadge.classList.remove('hidden');
+        } else {
+            notifBellBadge.classList.add('hidden');
+        }
+    }
+
+    function renderNotificationHistory(items) {
+        if (!notifHistoryList || !Array.isArray(items)) return;
+        const sig = JSON.stringify(items);
+        if (sig === lastNotifsSig) return;
+        lastNotifsSig = sig;
+
+        if (!items.length) {
+            notifHistoryList.innerHTML = '<li class="empty-note">Sin notificaciones todavía.</li>';
+            return;
+        }
+
+        notifHistoryList.innerHTML = items.map((n) => {
+            const unreadClass = n.is_read ? '' : 'is-unread';
+            const tag = n.url ? 'a' : 'div';
+            const hrefAttr = n.url ? `href="${escapeHtml(n.url)}"` : '';
+            const msgHtml = n.message ? `<span class="notif-item-msg">${escapeHtml(n.message)}</span>` : '';
+            return `
+                <li>
+                    <${tag} class="notif-item ${unreadClass}" ${hrefAttr}>
+                        <span class="notif-item-emoji" aria-hidden="true">${escapeHtml(n.emoji || '🔔')}</span>
+                        <span class="notif-item-body">
+                            <span class="notif-item-top">
+                                <span class="notif-item-title">${escapeHtml(n.title)}</span>
+                                <span class="notif-item-time mono">${escapeHtml(n.time_label || '')}</span>
+                            </span>
+                            ${msgHtml}
+                        </span>
+                    </${tag}>
+                </li>
+            `;
+        }).join('');
+    }
+
+    // Cargar historial inicial incrustado en base.html
+    const initNotifsEl = document.getElementById('initialNotificationsData');
+    if (initNotifsEl) {
+        try {
+            const parsed = JSON.parse(initNotifsEl.textContent || '[]');
+            renderNotificationHistory(parsed);
+        } catch (_) {}
+    }
+
+    if (notifBellBtn && notifPopover) {
+        function closeNotifPopover() {
+            notifPopover.classList.add('hidden');
+            notifBellBtn.classList.remove('is-open');
+            notifBellBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        async function openNotifPopover() {
+            triggerVibrate(10);
+            playPopSound(620);
+            notifPopover.classList.remove('hidden');
+            notifBellBtn.classList.add('is-open');
+            notifBellBtn.setAttribute('aria-expanded', 'true');
+
+            if (window.gsap && !prefersReducedMotion) {
+                gsap.fromTo(
+                    notifPopover,
+                    { opacity: 0, y: -10, scale: 0.94 },
+                    { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'back.out(1.6)' }
+                );
+            }
+
+            if (currentUnreadCount > 0 && notifReadUrl && globalCsrf) {
+                updateBellBadge(0);
+                notifPopover.querySelectorAll('.notif-item.is-unread').forEach((el) => el.classList.remove('is-unread'));
+                try {
+                    await fetch(notifReadUrl, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': globalCsrf },
+                    });
+                } catch (_) {}
+            }
+        }
+
+        notifBellBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (notifPopover.classList.contains('hidden')) {
+                openNotifPopover();
+            } else {
+                closeNotifPopover();
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (notifWrap && !notifWrap.contains(e.target) && !notifPopover.classList.contains('hidden')) {
+                closeNotifPopover();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !notifPopover.classList.contains('hidden')) {
+                closeNotifPopover();
+            }
+        });
+
+        if (clearNotifsBtn && notifClearUrl && globalCsrf) {
+            clearNotifsBtn.addEventListener('click', async () => {
+                triggerVibrate(12);
+                try {
+                    const res = await fetch(notifClearUrl, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': globalCsrf },
+                    });
+                    if (res.ok) {
+                        lastNotifsSig = '';
+                        renderNotificationHistory([]);
+                        updateBellBadge(0);
+                    }
+                } catch (_) {}
+            });
         }
     }
 
@@ -695,11 +1036,15 @@
                 const data = await res.json();
 
                 updateNavBadge(data.pending_count);
+                updateBellBadge(data.unread_count, { ringIfIncreased: notifInitialized });
+                if (Array.isArray(data.notifications)) {
+                    renderNotificationHistory(data.notifications);
+                }
 
-                const currentIds = new Set(data.incoming_requests.map((r) => r.id));
+                const currentIds = new Set((data.incoming_requests || []).map((r) => r.id));
 
                 if (notifInitialized) {
-                    data.incoming_requests.forEach((req) => {
+                    (data.incoming_requests || []).forEach((req) => {
                         if (!knownReqIds.has(req.id)) {
                             triggerVibrate([30, 40, 30]);
                             showToast('Nueva solicitud de amistad', `${req.username} quiere añadirte.`, true, 'info');
@@ -725,13 +1070,77 @@
         });
     }
 
-    // Delegación global de Like, Guardar y Eliminar Toilet Tales (estilo Twitter)
+    // Modal Cambiar contraseña en Perfil
+    const passwordModal = document.getElementById('passwordModal');
+    const openPasswordBtn = document.getElementById('openPasswordModalBtn');
+    if (passwordModal && openPasswordBtn) {
+        const closeBtn = document.getElementById('closePasswordModalBtn');
+        const cancelBtn = document.getElementById('cancelPasswordModalBtn');
+
+        function openModal() {
+            triggerVibrate(12);
+            passwordModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            const card = passwordModal.querySelector('.kk-modal-card');
+            if (window.gsap && card && !prefersReducedMotion) {
+                gsap.fromTo(card, { opacity: 0, y: 18, scale: 0.95 }, { opacity: 1, y: 0, scale: 1, duration: 0.26, ease: 'back.out(1.4)' });
+            }
+        }
+
+        function closeModal() {
+            passwordModal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        openPasswordBtn.addEventListener('click', openModal);
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+        passwordModal.addEventListener('click', (e) => {
+            if (e.target === passwordModal) closeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !passwordModal.classList.contains('hidden')) closeModal();
+        });
+    }
+
+    // =========================================================
+    // 5. Historias corrientes: Me gusta (= Guardar) + Compartir por enlace
+    // =========================================================
+    function syncLikedTabCard(sourceCard, liked) {
+        const likedGrid = document.getElementById('talesLikedGrid');
+        if (!likedGrid || !sourceCard) return;
+        const taleId = sourceCard.dataset.taleId;
+        if (!taleId) return;
+
+        const existingInLiked = likedGrid.querySelector(`.tale-card[data-tale-id="${taleId}"]`);
+        if (liked) {
+            if (existingInLiked) return;
+            const emptyNote = document.getElementById('likedEmptyNote');
+            if (emptyNote) emptyNote.remove();
+
+            const clone = sourceCard.cloneNode(true);
+            const likeBtn = clone.querySelector('.js-tale-like');
+            if (likeBtn) {
+                likeBtn.classList.add('is-active');
+                likeBtn.dataset.removeOnUnlike = 'true';
+                likeBtn.setAttribute('aria-label', 'Quitar Me gusta');
+            }
+            likedGrid.prepend(clone);
+        } else if (existingInLiked) {
+            existingInLiked.remove();
+            if (!likedGrid.querySelector('.tale-card')) {
+                likedGrid.innerHTML = '<div class="bento-card tales-empty-card" id="likedEmptyNote"><p class="empty-note">Aún no le has dado Me gusta a ninguna Historia corriente.</p></div>';
+            }
+        }
+    }
+
     document.addEventListener('click', async (e) => {
         const likeBtn = e.target.closest('.js-tale-like');
         if (likeBtn) {
             const url = likeBtn.dataset.likeUrl;
             if (!url || !globalCsrf) return;
             triggerVibrate(14);
+
             try {
                 const res = await fetch(url, {
                     method: 'POST',
@@ -739,108 +1148,122 @@
                 });
                 const data = await res.json();
                 if (!data.ok) {
-                    showToast('Aviso', data.error || 'No se pudo dar like.', false, 'info');
+                    showToast('Aviso', data.error || 'No se pudo dar Me gusta.', false, 'info');
                     return;
                 }
-                likeBtn.classList.toggle('is-active', Boolean(data.liked));
-                const countEl = likeBtn.querySelector('.js-like-count');
-                if (countEl) countEl.textContent = String(data.likes_count);
 
-                if (likeBtn.dataset.updateProfileLikes === 'true') {
-                    const profLikes = document.getElementById('profileLikesCount');
-                    if (profLikes) profLikes.textContent = String(data.author_likes_total);
-                }
-            } catch (_) {
-                showToast('Error', 'No se pudo actualizar el like.', false, 'error');
-            }
-            return;
-        }
+                const card = likeBtn.closest('.tale-card');
+                const taleId = card ? card.dataset.taleId : null;
 
-        const saveBtn = e.target.closest('.js-tale-save');
-        if (saveBtn) {
-            const url = saveBtn.dataset.saveUrl;
-            if (!url || !globalCsrf) return;
-            triggerVibrate(14);
-            try {
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'X-CSRFToken': globalCsrf },
+                // Sincronizar todos los botones de esa historia visibles en la página
+                const targets = taleId
+                    ? document.querySelectorAll(`.tale-card[data-tale-id="${taleId}"] .js-tale-like`)
+                    : [likeBtn];
+
+                targets.forEach((btn) => {
+                    btn.classList.toggle('is-active', Boolean(data.liked));
+                    const countEl = btn.querySelector('.js-like-count');
+                    if (countEl) countEl.textContent = String(data.likes_count);
                 });
-                const data = await res.json();
-                if (!data.ok) return;
 
-                saveBtn.classList.toggle('is-active', Boolean(data.saved));
-                saveBtn.setAttribute('aria-label', data.saved ? 'Quitar de guardados' : 'Guardar');
-
-                const savedCountEl = document.getElementById('savedTalesCount');
-                if (savedCountEl) {
-                    const curr = Number(savedCountEl.textContent) || 0;
-                    savedCountEl.textContent = String(Math.max(0, curr + (data.saved ? 1 : -1)));
+                if (data.liked) {
+                    playPopSound(680);
+                    const rect = likeBtn.getBoundingClientRect();
+                    fireConfetti({
+                        particleCount: 16,
+                        spread: 48,
+                        startVelocity: 22,
+                        scalar: 0.72,
+                        colors: ['#f91880', '#ffd43b', '#ff85b3'],
+                        origin: {
+                            x: (rect.left + rect.width / 2) / window.innerWidth,
+                            y: (rect.top + rect.height / 2) / window.innerHeight,
+                        },
+                    });
+                } else {
+                    playPopSound(380);
                 }
 
-                if (!data.saved && saveBtn.dataset.removeOnUnsave === 'true') {
-                    const card = saveBtn.closest('.tale-card');
-                    const grid = document.getElementById('talesSavedGrid');
-                    if (card) card.remove();
-                    if (grid && !grid.querySelector('.tale-card')) {
-                        grid.innerHTML = '<div class="bento-card tales-empty-card" id="savedEmptyNote"><p class="empty-note">Aún no has guardado ningún Toilet Tale.</p></div>';
+                const likedCountEl = document.getElementById('likedTalesCount');
+                if (likedCountEl && data.user_liked_total !== undefined) {
+                    likedCountEl.textContent = String(data.user_liked_total);
+                }
+
+                if (!data.liked && likeBtn.dataset.removeOnUnlike === 'true') {
+                    const grid = document.getElementById('talesLikedGrid');
+                    if (card) {
+                        if (window.gsap && !prefersReducedMotion) {
+                            gsap.to(card, {
+                                opacity: 0,
+                                scale: 0.9,
+                                duration: 0.22,
+                                onComplete: () => {
+                                    card.remove();
+                                    if (grid && !grid.querySelector('.tale-card')) {
+                                        grid.innerHTML = '<div class="bento-card tales-empty-card" id="likedEmptyNote"><p class="empty-note">Aún no le has dado Me gusta a ninguna Historia corriente.</p></div>';
+                                    }
+                                },
+                            });
+                        } else {
+                            card.remove();
+                            if (grid && !grid.querySelector('.tale-card')) {
+                                grid.innerHTML = '<div class="bento-card tales-empty-card" id="likedEmptyNote"><p class="empty-note">Aún no le has dado Me gusta a ninguna Historia corriente.</p></div>';
+                            }
+                        }
                     }
+                } else if (card && !likeBtn.dataset.removeOnUnlike) {
+                    syncLikedTabCard(card, Boolean(data.liked));
                 }
             } catch (_) {
-                showToast('Error', 'No se pudo guardar la nota.', false, 'error');
+                showToast('Error', 'No se pudo actualizar el Me gusta.', false, 'error');
             }
             return;
         }
 
-        const delBtn = e.target.closest('.js-delete-tale');
-        if (delBtn) {
-            const url = delBtn.dataset.deleteUrl;
-            if (!url || !globalCsrf) return;
-            triggerVibrate(15);
+        const shareBtn = e.target.closest('.js-tale-share');
+        if (shareBtn) {
+            const relUrl = shareBtn.dataset.shareUrl;
+            if (!relUrl) return;
+            triggerVibrate(14);
+            playPopSound(560);
 
-            const ok = await kkConfirm({
-                title: 'Eliminar Toilet Tale',
-                text: '¿Seguro que quieres borrar esta nota?',
-                confirmText: 'Sí, eliminar',
-                icon: 'warning',
-            });
-            if (!ok) return;
+            const fullUrl = new URL(relUrl, window.location.origin).href;
+            const isTouch = window.matchMedia('(pointer: coarse)').matches;
+
+            if (isTouch && navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'Historia corriente · KKππ',
+                        url: fullUrl,
+                    });
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
 
             try {
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'X-CSRFToken': globalCsrf },
-                });
-                const data = await res.json();
-                if (!data.ok) return;
-
-                const card = delBtn.closest('.tale-card');
-                if (card) card.remove();
-
-                const profLikes = document.getElementById('profileLikesCount');
-                if (profLikes && data.likes_received_total !== undefined) {
-                    profLikes.textContent = String(data.likes_received_total);
-                }
-                showToast('Toilet Tale eliminado', '', false, 'success');
+                await navigator.clipboard.writeText(fullUrl);
+                showToast('Enlace copiado', 'Compártelo para que abran esta Historia corriente.', false, 'success');
             } catch (_) {
-                showToast('Error', 'No se pudo eliminar la nota.', false, 'error');
+                showToast('Enlace de la historia', fullUrl, false, 'info');
             }
         }
     });
 
-    // Pestaña Toilet Tales (cambio entre Explorar y Guardados)
     const talesRoot = document.getElementById('talesRoot');
     if (talesRoot) {
         const explorePanel = document.getElementById('talesExplorePanel');
-        const savedPanel = document.getElementById('talesSavedPanel');
+        const likedPanel = document.getElementById('talesLikedPanel');
 
         document.querySelectorAll('[data-tales-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
+                playPopSound(540);
                 const tab = btn.dataset.talesTab;
                 document.querySelectorAll('[data-tales-tab]').forEach((b) => b.classList.toggle('active', b === btn));
                 if (explorePanel) explorePanel.classList.toggle('hidden', tab !== 'explore');
-                if (savedPanel) savedPanel.classList.toggle('hidden', tab !== 'saved');
+                if (likedPanel) likedPanel.classList.toggle('hidden', tab !== 'liked');
                 window.history.replaceState({}, '', `?tab=${tab}`);
             });
         });
@@ -877,10 +1300,10 @@
     });
 
     // =========================================================
-    // 5. Efectos visuales reales (Poop, Pee, Wash y COMBO)
+    // 6. Efectos visuales reales (Poop, Pee, Wash y los 2 COMBOS)
     // =========================================================
     function spawnSingleBurst(btn, logType) {
-        if (!window.gsap) return;
+        if (!window.gsap || prefersReducedMotion) return;
         const rect = btn.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
@@ -889,7 +1312,7 @@
         layer.className = 'fx-layer';
         document.body.appendChild(layer);
 
-        const count = 14;
+        const count = 16;
         for (let i = 0; i < count; i++) {
             const p = document.createElement('div');
             if (logType === 'poop') {
@@ -917,18 +1340,18 @@
             layer.appendChild(p);
 
             const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-            const dist = 75 + Math.random() * 115;
+            const dist = 80 + Math.random() * 120;
             const dx = Math.cos(angle) * dist;
-            const dy = Math.sin(angle) * dist - (logType === 'wash' ? 80 : 45);
+            const dy = Math.sin(angle) * dist - (logType === 'wash' ? 85 : 45);
             const rot = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
 
             gsap.fromTo(
                 p,
-                { x: 0, y: 0, scale: 0.5, rotation: logType === 'pee' ? rot : 0, opacity: 1 },
+                { x: 0, y: 0, scale: 0.45, rotation: logType === 'pee' ? rot : 0, opacity: 1 },
                 {
                     x: dx,
                     y: dy + (logType === 'wash' ? -20 : 40),
-                    scale: 1.05,
+                    scale: 1.08,
                     rotation: logType === 'pee' ? rot : (Math.random() > 0.5 ? 240 : -240),
                     opacity: 0,
                     duration: 0.85 + Math.random() * 0.35,
@@ -940,22 +1363,40 @@
         setTimeout(() => layer.remove(), 1300);
     }
 
-    function triggerComboExplosion() {
+    function triggerComboExplosion(comboType = 'poop_pee') {
         const old = document.getElementById('comboOverlay');
         if (old) old.remove();
 
+        const isShower = comboType === 'pee_wash';
         const overlay = document.createElement('div');
         overlay.id = 'comboOverlay';
-        overlay.className = 'combo-overlay';
-        overlay.innerHTML = `
-            <div class="combo-banner">
-                <div class="combo-title">COMBO!</div>
-                <div class="combo-sub">💩 + 💧</div>
-            </div>
-        `;
+        overlay.className = `combo-overlay ${isShower ? 'is-shower' : ''}`;
+        overlay.innerHTML = isShower
+            ? `
+                <div class="combo-banner">
+                    <div class="combo-title">¡EN LA DUCHA!</div>
+                    <div class="combo-sub">💧 + 🚿 COMBO</div>
+                </div>
+            `
+            : `
+                <div class="combo-banner">
+                    <div class="combo-title">COMBO!</div>
+                    <div class="combo-sub">💩 + 💧</div>
+                </div>
+            `;
         document.body.appendChild(overlay);
 
         triggerVibrate([55, 35, 85, 35, 130]);
+
+        fireConfetti({
+            particleCount: 75,
+            spread: 100,
+            startVelocity: 42,
+            colors: isShower
+                ? ['#5eead4', '#38bdf8', '#fde047', '#ffffff']
+                : ['#ffd43b', '#f97316', '#915226', '#38bdf8'],
+            origin: { y: 0.52 },
+        });
 
         const banner = overlay.querySelector('.combo-banner');
         const vw = window.innerWidth;
@@ -963,69 +1404,102 @@
         const cx = vw / 2;
         const cy = vh / 2;
 
-        for (let i = 0; i < 22; i++) {
-            const isEmoji = i < 14;
-            const p = document.createElement('div');
-            if (isEmoji) {
-                p.className = 'fx-poop';
-                p.textContent = '💩';
-                p.style.fontSize = `${2 + Math.random() * 2}rem`;
-            } else {
-                p.className = 'fx-poop-splat';
-                const sz = 18 + Math.random() * 20;
-                p.style.width = `${sz}px`;
-                p.style.height = `${sz}px`;
+        if (isShower) {
+            for (let i = 0; i < 28; i++) {
+                const p = document.createElement('div');
+                p.className = i % 2 === 0 ? 'fx-wash-bubble' : 'fx-pee-drop';
+                if (i % 2 === 0) {
+                    const sz = 16 + Math.random() * 24;
+                    p.style.width = `${sz}px`;
+                    p.style.height = `${sz}px`;
+                }
+                p.style.left = `${cx}px`;
+                p.style.top = `${cy}px`;
+                overlay.appendChild(p);
+
+                if (window.gsap) {
+                    const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.3;
+                    const dist = Math.min(vw, vh) * (0.34 + Math.random() * 0.5);
+                    gsap.fromTo(
+                        p,
+                        { x: 0, y: 0, scale: 0.3, opacity: 1 },
+                        {
+                            x: Math.cos(angle) * dist,
+                            y: Math.sin(angle) * dist - 40,
+                            scale: 1.2 + Math.random() * 0.4,
+                            opacity: 0,
+                            duration: 1.25 + Math.random() * 0.6,
+                            delay: Math.random() * 0.16,
+                            ease: 'power2.out',
+                        }
+                    );
+                }
+            }
+        } else {
+            for (let i = 0; i < 22; i++) {
+                const isEmoji = i < 14;
+                const p = document.createElement('div');
+                if (isEmoji) {
+                    p.className = 'fx-poop';
+                    p.textContent = '💩';
+                    p.style.fontSize = `${2 + Math.random() * 2}rem`;
+                } else {
+                    p.className = 'fx-poop-splat';
+                    const sz = 18 + Math.random() * 20;
+                    p.style.width = `${sz}px`;
+                    p.style.height = `${sz}px`;
+                }
+
+                p.style.left = `${cx}px`;
+                p.style.top = `${cy}px`;
+                overlay.appendChild(p);
+
+                if (window.gsap) {
+                    const angle = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.3;
+                    const dist = Math.min(vw, vh) * (0.35 + Math.random() * 0.5);
+                    gsap.fromTo(
+                        p,
+                        { x: 0, y: 0, scale: 0.25, rotation: 0, opacity: 1 },
+                        {
+                            x: Math.cos(angle) * dist,
+                            y: Math.sin(angle) * dist + 70,
+                            scale: 1 + Math.random() * 0.5,
+                            rotation: (Math.random() > 0.5 ? 1 : -1) * (320 + Math.random() * 420),
+                            opacity: 0,
+                            duration: 1.3 + Math.random() * 0.7,
+                            delay: Math.random() * 0.18,
+                            ease: 'power2.out',
+                        }
+                    );
+                }
             }
 
-            p.style.left = `${cx}px`;
-            p.style.top = `${cy}px`;
-            overlay.appendChild(p);
+            for (let j = 0; j < 26; j++) {
+                const stream = document.createElement('div');
+                stream.className = j % 3 === 0 ? 'fx-pee-drop' : 'fx-pee-stream';
+                const fromLeft = j % 2 === 0;
+                stream.style.left = `${fromLeft ? -16 : vw + 16}px`;
+                stream.style.top = `${vh * (0.45 + Math.random() * 0.52)}px`;
+                overlay.appendChild(stream);
 
-            if (window.gsap) {
-                const angle = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.3;
-                const dist = Math.min(vw, vh) * (0.35 + Math.random() * 0.5);
-                gsap.fromTo(
-                    p,
-                    { x: 0, y: 0, scale: 0.25, rotation: 0, opacity: 1 },
-                    {
-                        x: Math.cos(angle) * dist,
-                        y: Math.sin(angle) * dist + 70,
-                        scale: 1 + Math.random() * 0.5,
-                        rotation: (Math.random() > 0.5 ? 1 : -1) * (320 + Math.random() * 420),
-                        opacity: 0,
-                        duration: 1.3 + Math.random() * 0.7,
-                        delay: Math.random() * 0.18,
-                        ease: 'power2.out',
-                    }
-                );
-            }
-        }
-
-        for (let j = 0; j < 26; j++) {
-            const stream = document.createElement('div');
-            stream.className = j % 3 === 0 ? 'fx-pee-drop' : 'fx-pee-stream';
-            const fromLeft = j % 2 === 0;
-            stream.style.left = `${fromLeft ? -16 : vw + 16}px`;
-            stream.style.top = `${vh * (0.45 + Math.random() * 0.52)}px`;
-            overlay.appendChild(stream);
-
-            if (window.gsap) {
-                const vx = fromLeft ? vw * (0.42 + Math.random() * 0.65) : -vw * (0.42 + Math.random() * 0.65);
-                const vy = -(vh * (0.28 + Math.random() * 0.62));
-                const angle = Math.atan2(vy, vx) * (180 / Math.PI) + 90;
-                gsap.fromTo(
-                    stream,
-                    { rotation: angle, scale: 0.8, opacity: 1 },
-                    {
-                        x: vx,
-                        y: vy,
-                        scale: 1.5,
-                        opacity: 0,
-                        duration: 1.05 + Math.random() * 0.6,
-                        delay: Math.random() * 0.28,
-                        ease: 'power2.out',
-                    }
-                );
+                if (window.gsap) {
+                    const vx = fromLeft ? vw * (0.42 + Math.random() * 0.65) : -vw * (0.42 + Math.random() * 0.65);
+                    const vy = -(vh * (0.28 + Math.random() * 0.62));
+                    const angle = Math.atan2(vy, vx) * (180 / Math.PI) + 90;
+                    gsap.fromTo(
+                        stream,
+                        { rotation: angle, scale: 0.8, opacity: 1 },
+                        {
+                            x: vx,
+                            y: vy,
+                            scale: 1.5,
+                            opacity: 0,
+                            duration: 1.05 + Math.random() * 0.6,
+                            delay: Math.random() * 0.28,
+                            ease: 'power2.out',
+                        }
+                    );
+                }
             }
         }
 
@@ -1047,7 +1521,7 @@
     }
 
     // =========================================================
-    // 6. Pestañas Login / Registro (auth.html)
+    // 7. Pestañas Login / Registro (auth.html)
     // =========================================================
     const authButtons = document.querySelectorAll('[data-auth-tab]');
     if (authButtons.length) {
@@ -1057,6 +1531,7 @@
         authButtons.forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
+                playPopSound(520);
                 const target = btn.dataset.authTab;
                 authButtons.forEach((b) => b.classList.toggle('active', b === btn));
                 loginForm.classList.toggle('hidden', target !== 'login');
@@ -1066,7 +1541,7 @@
     }
 
     // =========================================================
-    // 7. Pantalla Principal (Trono): Métricas Poop/Pee/Wash + Horarios fija
+    // 8. Pantalla Principal (Trono): 1,5s hold, Métricas, Horarios fija e Historias
     // =========================================================
     const dashboardRoot = document.getElementById('dashboardRoot');
     if (dashboardRoot) {
@@ -1112,18 +1587,19 @@
             return totalHours > 0 ? `${totalHours}h ${String(remMins).padStart(2, '0')}m` : `${remMins}m`;
         }
 
+        // Si tiene Historia corriente disponible NO se muestra el tiempo de reset; solo cuando ya la gastó
         function syncTaleAllowanceUI() {
             if (!taleTextarea || !taleWeeklyHint || !toggleTaleBtn) return;
-            const countdown = getCountdownToNextMonday();
             if (canPublishTale) {
                 taleTextarea.disabled = false;
-                taleWeeklyHint.textContent = `Próximo Toilet Tale en ${countdown}`;
-                toggleTaleBtn.textContent = `✍️ Toilet Tale · Próximo en ${countdown}`;
+                taleWeeklyHint.textContent = '1 publicación semanal disponible';
+                toggleTaleBtn.textContent = '✍️ Añadir Historia corriente';
             } else {
+                const countdown = getCountdownToNextMonday();
                 taleTextarea.value = '';
                 taleTextarea.disabled = true;
-                taleWeeklyHint.textContent = `Próximo Toilet Tale en ${countdown}`;
-                toggleTaleBtn.textContent = `⏳ Próximo Toilet Tale en ${countdown}`;
+                taleWeeklyHint.textContent = `Próxima Historia corriente en ${countdown}`;
+                toggleTaleBtn.textContent = `⏳ Próxima Historia corriente en ${countdown}`;
             }
             syncSaveDetailsButton();
         }
@@ -1159,8 +1635,12 @@
             syncTaleAllowanceUI();
 
             rateDrawer.classList.remove('hidden');
-            if (window.gsap) {
-                gsap.fromTo(rateDrawer, { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' });
+            if (window.gsap && !prefersReducedMotion) {
+                gsap.fromTo(
+                    rateDrawer,
+                    { opacity: 0, y: -14, scale: 0.98 },
+                    { opacity: 1, y: 0, scale: 1, duration: 0.36, ease: 'back.out(1.4)' }
+                );
             }
         }
 
@@ -1174,6 +1654,7 @@
         locationBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
+                playPopSound(520);
                 rateState.location = btn.dataset.location;
                 locationBtns.forEach((b) => {
                     const active = b === btn;
@@ -1186,7 +1667,9 @@
         satBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(12);
-                rateState.satisfaction = Number(btn.dataset.sat);
+                const val = Number(btn.dataset.sat);
+                playPopSound(420 + val * 65);
+                rateState.satisfaction = val;
                 satBtns.forEach((b) => b.classList.toggle('active', b === btn));
                 syncSaveDetailsButton();
             });
@@ -1195,6 +1678,7 @@
         if (toggleTaleBtn && taleInputWrap) {
             toggleTaleBtn.addEventListener('click', () => {
                 triggerVibrate(10);
+                playPopSound(560);
                 taleInputWrap.classList.toggle('hidden');
                 if (!taleInputWrap.classList.contains('hidden') && taleTextarea && !taleTextarea.disabled) {
                     taleTextarea.focus();
@@ -1221,9 +1705,10 @@
                 if (taleText.length > 0) {
                     triggerVibrate(15);
                     const ok = await kkConfirm({
-                        title: 'Publicar Toilet Tale semanal',
-                        text: 'Vas a gastar tu publicación semanal de Toilet Tales. ¿Publicar ahora?',
-                        confirmText: 'Sí, publicar',
+                        title: 'Publicar Historia corriente',
+                        text: 'Vas a usar tu publicación semanal de Historias corrientes. ¿Publicar ahora?',
+                        confirmText: 'Publicar',
+                        cancelText: 'Cancelar',
                         icon: 'question',
                     });
                     if (!ok) return;
@@ -1260,10 +1745,13 @@
                     }
 
                     triggerVibrate([18, 25, 30]);
+                    if (data.published_tale) {
+                        fireConfetti({ particleCount: 55, spread: 80, origin: { y: 0.55 } });
+                    }
                     closePoopRateDrawer();
                     showToast(
-                        data.published_tale ? 'Toilet Tale publicado' : 'Valoración guardada',
-                        data.published_tale ? 'Ya aparece en el feed anónimo.' : '',
+                        data.published_tale ? 'Historia corriente publicada' : 'Valoración guardada',
+                        data.published_tale ? 'Ya aparece de forma anónima en Historias corrientes.' : '',
                         Boolean(data.published_tale),
                         'success'
                     );
@@ -1276,7 +1764,7 @@
 
         function animateNumber(el, targetVal, decimals = 0) {
             const currentVal = parseFloat(el.textContent.replace(',', '.')) || 0;
-            if (!window.gsap) {
+            if (!window.gsap || prefersReducedMotion) {
                 el.textContent = decimals ? targetVal.toFixed(decimals) : Math.round(targetVal);
                 return;
             }
@@ -1311,7 +1799,6 @@
             if (washPill) washPill.classList.toggle('is-lit', washStreak > 0);
         }
 
-        // Gráfica 24h fija: siempre muestra Poop vs Pee y NO cambia con el selector de métricas
         function updateHourlyReadout(hour) {
             const hoverLabel = document.getElementById('hourlyHoverLabel');
             if (!hoverLabel) return;
@@ -1433,6 +1920,7 @@
         document.querySelectorAll('[data-metric-mode]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
+                playPopSound(540);
                 document.querySelectorAll('[data-metric-mode]').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 renderMetrics(btn.dataset.metricMode);
@@ -1442,6 +1930,7 @@
         document.querySelectorAll('[data-ach-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
+                playPopSound(580);
                 const tab = btn.dataset.achTab;
                 document.querySelectorAll('[data-ach-tab]').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
@@ -1455,8 +1944,8 @@
             btn.disabled = true;
 
             triggerVibrate([40, 30, 70]);
-            if (window.gsap) {
-                gsap.fromTo(btn, { scale: 0.92 }, { scale: 1, duration: 0.5, ease: 'elastic.out(1.15, 0.35)' });
+            if (window.gsap && !prefersReducedMotion) {
+                gsap.fromTo(btn, { scale: 0.9 }, { scale: 1, duration: 0.55, ease: 'elastic.out(1.2, 0.34)' });
             }
 
             try {
@@ -1479,6 +1968,13 @@
                 }
                 prependRecentLog(data.log);
 
+                if (Array.isArray(data.notifications)) {
+                    renderNotificationHistory(data.notifications);
+                }
+                if (data.unread_notifications_count !== undefined) {
+                    updateBellBadge(data.unread_notifications_count, { ringIfIncreased: true });
+                }
+
                 if (logType === 'poop') {
                     playPoopSound();
                 } else if (logType === 'wash') {
@@ -1489,9 +1985,10 @@
                 spawnSingleBurst(btn, logType);
 
                 if (data.combo) {
+                    const comboKind = data.combo_type || 'poop_pee';
                     setTimeout(() => {
-                        playComboSound();
-                        triggerComboExplosion();
+                        playComboSound(comboKind);
+                        triggerComboExplosion(comboKind);
                     }, 880);
                 }
 
@@ -1509,6 +2006,7 @@
                     setTimeout(() => {
                         triggerVibrate([25, 25, 25, 25, 75]);
                         playAchievementSound();
+                        fireConfetti({ particleCount: 55, spread: 85, origin: { y: 0.65 } });
                     }, achDelay);
 
                     data.new_achievements.forEach((ach) => {
@@ -1530,8 +2028,9 @@
             }
         }
 
-        const HOLD_DURATION_MS = 2000;
-        const HAPTIC_MARKS = [0.25, 0.5, 0.72, 0.88];
+        // Mantener 1,5 segundos
+        const HOLD_DURATION_MS = 1500;
+        const HAPTIC_MARKS = [0.28, 0.56, 0.82];
 
         document.querySelectorAll('[data-hold-log]').forEach((btn) => {
             const logType = btn.dataset.holdLog;
@@ -1616,14 +2115,18 @@
             const li = document.createElement('li');
             li.className = 'recent-item';
             li.dataset.logId = log.id;
+            li.dataset.logType = log.log_type;
             li.innerHTML = `
                 <span class="recent-pill recent-${log.log_type}">
                     ${pillLabel}
                 </span>
                 <span class="mono recent-time">${escapeHtml(log.time)}</span>
-                <button type="button" class="delete-log-btn" data-delete-url="/api/log/${log.id}/delete/" title="Eliminar registro">×</button>
+                <button type="button" class="delete-log-btn" data-delete-url="/api/log/${log.id}/delete/" data-log-type="${log.log_type}" title="Eliminar registro">×</button>
             `;
             list.prepend(li);
+            if (window.gsap && !prefersReducedMotion) {
+                gsap.fromTo(li, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.3, ease: 'back.out(1.4)' });
+            }
             bindDeleteButton(li.querySelector('.delete-log-btn'));
         }
 
@@ -1633,16 +2136,17 @@
                 triggerVibrate(12);
                 const url = btn.dataset.deleteUrl;
                 const li = btn.closest('.recent-item');
-                const pillEl = li ? li.querySelector('.recent-pill') : null;
+                const logType = btn.dataset.logType || (li && li.dataset.logType) || 'poop';
                 const timeEl = li ? li.querySelector('.recent-time') : null;
-                const labelText = pillEl ? pillEl.textContent.replace(/\s+/g, ' ').trim() : 'este registro';
-                const timeText = timeEl ? ` (${timeEl.textContent.trim()})` : '';
+                const timeText = timeEl ? timeEl.textContent.trim() : '';
+
+                const typeTitle = logType === 'wash' ? 'Wash' : logType === 'pee' ? 'Pee' : 'Poop';
 
                 const ok = await kkConfirm({
-                    title: 'Eliminar registro',
-                    text: `¿Seguro que quieres eliminar ${labelText}${timeText}?`,
-                    confirmText: 'Sí, eliminar',
-                    icon: 'warning',
+                    title: `Eliminar ${typeTitle}`,
+                    html: buildSadDeleteHtml(logType, timeText),
+                    confirmText: 'Confirmar',
+                    cancelText: 'Cancelar',
                 });
                 if (!ok) return;
 
@@ -1662,7 +2166,7 @@
                         if (list && !list.querySelector('.recent-item')) {
                             list.innerHTML = '<li class="empty-note" id="emptyRecentNote">Sin registros hoy.</li>';
                         }
-                        showToast('Registro eliminado', '', false, 'success');
+                        showToast(`${typeTitle} eliminado`, '', false, 'success');
                     }
                 } catch (e) {
                     showToast('Error', 'No se pudo eliminar el registro.', false, 'error');
@@ -1676,7 +2180,7 @@
     }
 
     // =========================================================
-    // 8. Pantalla Social: Bloques 3D + Bloque amarillo en Poop + Auto-refresh
+    // 9. Pantalla Social: Bloques 3D + Bloque amarillo en Poop + Auto-refresh
     // =========================================================
     if (socialRootEl) {
         const apiUrl = socialRootEl.dataset.apiUrl;
@@ -1883,8 +2387,8 @@
 
             gsap.fromTo(
                 blockWrap,
-                { scaleX: 1.18, scaleY: 0.78, y: 4 },
-                { scaleX: 1, scaleY: 1, y: 0, duration: 0.7, ease: 'elastic.out(1.2, 0.34)' }
+                { scaleX: 1.22, scaleY: 0.74, y: 5 },
+                { scaleX: 1, scaleY: 1, y: 0, duration: 0.72, ease: 'elastic.out(1.25, 0.32)' }
             );
 
             stackBlocks.forEach((upper, idx) => {
@@ -1892,14 +2396,14 @@
                     const dist = idx - clickedIndex;
                     gsap.fromTo(
                         upper,
-                        { y: 6 / dist, scaleX: 1.07, scaleY: 0.93 },
+                        { y: 7 / dist, scaleX: 1.09, scaleY: 0.91 },
                         {
                             y: 0,
                             scaleX: 1,
                             scaleY: 1,
-                            duration: 0.65,
+                            duration: 0.68,
                             delay: dist * 0.04,
-                            ease: 'elastic.out(1.05, 0.36)',
+                            ease: 'elastic.out(1.08, 0.34)',
                         }
                     );
                 }
@@ -2032,13 +2536,13 @@
                             squishBlock(wrap, blockWraps, blkIdx, blockType);
                         });
 
-                        if (window.matchMedia('(hover: hover)').matches) {
+                        if (isFinePointer) {
                             wrap.addEventListener('mouseenter', () => {
-                                if (window.gsap) {
+                                if (window.gsap && !prefersReducedMotion) {
                                     gsap.fromTo(
                                         wrap,
-                                        { scaleX: 1.08, scaleY: 0.91 },
-                                        { scaleX: 1, scaleY: 1, duration: 0.52, ease: 'elastic.out(1.05, 0.38)' }
+                                        { scaleX: 1.09, scaleY: 0.9 },
+                                        { scaleX: 1, scaleY: 1, duration: 0.52, ease: 'elastic.out(1.08, 0.36)' }
                                     );
                                 }
                             });
@@ -2053,7 +2557,7 @@
                 colEl.appendChild(stackEl);
                 arena.appendChild(colEl);
 
-                if (animateEntry && window.gsap && blockWraps.length) {
+                if (animateEntry && window.gsap && !prefersReducedMotion && blockWraps.length) {
                     gsap.fromTo(
                         headEl,
                         { opacity: 0, y: -10 },
@@ -2063,15 +2567,15 @@
                     blockWraps.forEach((wrap, idx) => {
                         gsap.fromTo(
                             wrap,
-                            { opacity: 0, y: -32, scaleX: 0.78, scaleY: 1.2 },
+                            { opacity: 0, y: -36, scaleX: 0.76, scaleY: 1.24 },
                             {
                                 opacity: 1,
                                 y: 0,
                                 scaleX: 1,
                                 scaleY: 1,
-                                duration: 0.72,
+                                duration: 0.74,
                                 delay: colIdx * 0.06 + idx * 0.07,
-                                ease: 'elastic.out(1.05, 0.38)',
+                                ease: 'elastic.out(1.08, 0.36)',
                             }
                         );
                     });
@@ -2334,10 +2838,14 @@
                 const data = await res.json();
 
                 updateNavBadge(data.pending_count);
+                updateBellBadge(data.unread_count, { ringIfIncreased: liveInitialized });
+                if (Array.isArray(data.notifications)) {
+                    renderNotificationHistory(data.notifications);
+                }
 
-                const currentIds = new Set(data.incoming_requests.map((r) => r.id));
+                const currentIds = new Set((data.incoming_requests || []).map((r) => r.id));
                 if (liveInitialized) {
-                    data.incoming_requests.forEach((req) => {
+                    (data.incoming_requests || []).forEach((req) => {
                         if (!knownReqIds.has(req.id)) {
                             triggerVibrate([30, 40, 30]);
                             showToast('Nueva solicitud de amistad', `${req.username} quiere añadirte.`, true, 'info');
@@ -2352,9 +2860,9 @@
                 knownReqIds = currentIds;
                 lastFriendsCount = data.friends_count;
 
-                renderIncomingList(data.incoming_requests);
-                renderOutgoingList(data.outgoing_requests);
-                renderFriendsList(data.friends);
+                renderIncomingList(data.incoming_requests || []);
+                renderOutgoingList(data.outgoing_requests || []);
+                renderFriendsList(data.friends || []);
 
                 if (data.chart) {
                     applyChartMeta(data.chart);
@@ -2364,7 +2872,7 @@
                     }
                 }
 
-                renderGroupsAndPills(data.groups);
+                renderGroupsAndPills(data.groups || []);
                 liveInitialized = true;
             } catch (_) {}
         }
@@ -2374,6 +2882,7 @@
                 const btn = e.target.closest('.scope-pill');
                 if (!btn) return;
                 triggerVibrate(10);
+                playPopSound(540);
                 scopePillsEl.querySelectorAll('.scope-pill').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 state.scope = btn.dataset.scope;
@@ -2385,6 +2894,7 @@
         document.querySelectorAll('[data-social-type]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 triggerVibrate(10);
+                playPopSound(560);
                 document.querySelectorAll('[data-social-type]').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 state.type = btn.dataset.socialType;
@@ -2423,6 +2933,7 @@
         if (groupCodeBadge) {
             groupCodeBadge.addEventListener('click', async () => {
                 triggerVibrate(14);
+                playPopSound(620);
                 const code = groupCodeValue.textContent.trim();
                 if (!code) return;
                 try {

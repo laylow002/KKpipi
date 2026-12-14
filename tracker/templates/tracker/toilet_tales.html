@@ -1,13 +1,13 @@
 {% extends 'tracker/base.html' %}
 
-{% block title %}Toilet Tales · KKππ{% endblock %}
+{% block title %}Historias corrientes · KKππ{% endblock %}
 
 {% block content %}
 <div id="talesRoot" data-csrf="{{ csrf_token }}">
 
     <section class="tales-top-bar">
         <div class="tales-head-left">
-            <h1>Toilet Tales</h1>
+            <h1>Historias corrientes</h1>
         </div>
 
         <div class="tales-head-controls">
@@ -15,8 +15,8 @@
                 <button type="button" class="seg-btn {% if active_tab == 'explore' %}active{% endif %}" data-tales-tab="explore">
                     Explorar
                 </button>
-                <button type="button" class="seg-btn {% if active_tab == 'saved' %}active{% endif %}" data-tales-tab="saved">
-                    Guardados (<span class="mono" id="savedTalesCount">{{ saved_tales|length }}</span>)
+                <button type="button" class="seg-btn {% if active_tab == 'liked' %}active{% endif %}" data-tales-tab="liked">
+                    Me gusta (<span class="mono" id="likedTalesCount">{{ liked_tales|length }}</span>)
                 </button>
             </div>
         </div>
@@ -26,7 +26,7 @@
     <section class="tales-panel {% if active_tab != 'explore' %}hidden{% endif %}" id="talesExplorePanel">
         <div class="tales-grid" id="talesExploreGrid">
             {% for tale in explore_tales %}
-            <article class="tale-card bento-card spotlight-card" data-tale-id="{{ tale.id }}">
+            <article class="tale-card bento-card spotlight-card kinetic-card" data-tale-id="{{ tale.id }}">
                 {% if tale.satisfaction_emoji or tale.location %}
                 <div class="tale-card-top tale-emoji-bar">
                     {% if tale.satisfaction_emoji %}
@@ -54,28 +54,31 @@
                     </button>
 
                     <button type="button"
-                            class="tale-x-btn tale-x-save js-tale-save {% if tale.is_saved %}is-active{% endif %}"
-                            data-save-url="{{ tale.save_url }}"
-                            aria-label="Guardar">
+                            class="tale-x-btn tale-x-share js-tale-share"
+                            data-share-url="{{ tale.share_url }}"
+                            aria-label="Compartir historia"
+                            title="Copiar enlace para compartir">
                         <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/>
+                            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+                            <polyline points="16 6 12 2 8 6"/>
+                            <line x1="12" y1="2" x2="12" y2="15"/>
                         </svg>
                     </button>
                 </div>
             </article>
             {% empty %}
             <div class="bento-card tales-empty-card">
-                <p class="empty-note">Todavía no hay Toilet Tales de otros usuarios.</p>
+                <p class="empty-note">Todavía no hay Historias corrientes de otros usuarios.</p>
             </div>
             {% endfor %}
         </div>
     </section>
 
-    <!-- Panel Guardados (100% anónimo) -->
-    <section class="tales-panel {% if active_tab != 'saved' %}hidden{% endif %}" id="talesSavedPanel">
-        <div class="tales-grid" id="talesSavedGrid">
-            {% for tale in saved_tales %}
-            <article class="tale-card bento-card spotlight-card" data-tale-id="{{ tale.id }}">
+    <!-- Panel Me gusta (tus historias favoritas, 100% anónimas) -->
+    <section class="tales-panel {% if active_tab != 'liked' %}hidden{% endif %}" id="talesLikedPanel">
+        <div class="tales-grid" id="talesLikedGrid">
+            {% for tale in liked_tales %}
+            <article class="tale-card bento-card spotlight-card kinetic-card" data-tale-id="{{ tale.id }}">
                 {% if tale.satisfaction_emoji or tale.location %}
                 <div class="tale-card-top tale-emoji-bar">
                     {% if tale.satisfaction_emoji %}
@@ -92,39 +95,33 @@
                 <p class="tale-content">{{ tale.content }}</p>
 
                 <div class="tale-card-foot tale-x-foot">
-                    {% if not tale.is_own %}
                     <button type="button"
-                            class="tale-x-btn tale-x-like js-tale-like {% if tale.is_liked %}is-active{% endif %}"
+                            class="tale-x-btn tale-x-like js-tale-like is-active"
                             data-like-url="{{ tale.like_url }}"
-                            aria-label="Me gusta">
+                            data-remove-on-unlike="true"
+                            aria-label="Quitar Me gusta">
                         <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                         </svg>
                         <span class="mono js-like-count">{{ tale.likes_count }}</span>
                     </button>
-                    {% else %}
-                    <span class="tale-x-static mono">
-                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                        <span>{{ tale.likes_count }}</span>
-                    </span>
-                    {% endif %}
 
                     <button type="button"
-                            class="tale-x-btn tale-x-save js-tale-save is-active"
-                            data-save-url="{{ tale.save_url }}"
-                            data-remove-on-unsave="true"
-                            aria-label="Quitar de guardados">
+                            class="tale-x-btn tale-x-share js-tale-share"
+                            data-share-url="{{ tale.share_url }}"
+                            aria-label="Compartir historia"
+                            title="Copiar enlace para compartir">
                         <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/>
+                            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+                            <polyline points="16 6 12 2 8 6"/>
+                            <line x1="12" y1="2" x2="12" y2="15"/>
                         </svg>
                     </button>
                 </div>
             </article>
             {% empty %}
-            <div class="bento-card tales-empty-card" id="savedEmptyNote">
-                <p class="empty-note">Aún no has guardado ningún Toilet Tale.</p>
+            <div class="bento-card tales-empty-card" id="likedEmptyNote">
+                <p class="empty-note">Aún no le has dado Me gusta a ninguna Historia corriente.</p>
             </div>
             {% endfor %}
         </div>

@@ -10,29 +10,29 @@
      data-next-tale-date="{{ next_tale_date }}">
     <script id="metricsData" type="application/json">{{ metrics_json|safe }}</script>
 
-    <!-- Fila superior: Izquierda 3 botones mantener 2s | Derecha 3 rachas con fuego -->
+    <!-- Fila superior: Izquierda 3 botones mantener 1,5s | Derecha 3 rachas con fuego -->
     <section class="hero-top-grid">
         <div class="quick-log-bar quick-log-trio">
-            <button type="button" class="quick-log-btn quick-log-poop spotlight-card" data-hold-log="poop" aria-label="Mantén 2 segundos para registrar Poop">
+            <button type="button" class="quick-log-btn quick-log-poop spotlight-card kinetic-card" data-hold-log="poop" aria-label="Mantén 1,5 segundos para registrar Poop">
                 <span class="hold-fill" aria-hidden="true"></span>
                 <span class="hold-ring" aria-hidden="true"></span>
                 <span class="quick-log-emoji" aria-hidden="true">💩</span>
             </button>
 
-            <button type="button" class="quick-log-btn quick-log-pee spotlight-card" data-hold-log="pee" aria-label="Mantén 2 segundos para registrar Pee">
+            <button type="button" class="quick-log-btn quick-log-pee spotlight-card kinetic-card" data-hold-log="pee" aria-label="Mantén 1,5 segundos para registrar Pee">
                 <span class="hold-fill" aria-hidden="true"></span>
                 <span class="hold-ring" aria-hidden="true"></span>
                 <span class="quick-log-emoji" aria-hidden="true">💧</span>
             </button>
 
-            <button type="button" class="quick-log-btn quick-log-wash spotlight-card" data-hold-log="wash" aria-label="Mantén 2 segundos para registrar Wash">
+            <button type="button" class="quick-log-btn quick-log-wash spotlight-card kinetic-card" data-hold-log="wash" aria-label="Mantén 1,5 segundos para registrar Wash">
                 <span class="hold-fill" aria-hidden="true"></span>
                 <span class="hold-ring" aria-hidden="true"></span>
                 <span class="quick-log-emoji" aria-hidden="true">🚿</span>
             </button>
         </div>
 
-        <article class="bento-card streaks-card spotlight-card">
+        <article class="bento-card streaks-card spotlight-card kinetic-card">
             <div class="streak-pair streak-trio">
                 <div class="streak-pill {% if metrics_poop.streak > 0 %}is-lit{% endif %}" id="poopStreakPill">
                     <span class="streak-emoji" aria-hidden="true">💩</span>
@@ -73,7 +73,7 @@
         </article>
     </section>
 
-    <!-- Desplegable post-Poop: Switch emojis Casa/Fuera + 5 emojis + Toilet Tale semanal -->
+    <!-- Desplegable post-Poop: Switch emojis Casa/Fuera + 5 emojis + Historia corriente -->
     <section class="bento-card poop-rate-drawer hidden" id="poopRateDrawer" aria-live="polite">
         <div class="poop-rate-head">
             <div class="poop-rate-title">
@@ -85,7 +85,6 @@
         </div>
 
         <div class="poop-rate-body">
-            <!-- Switch completo Casa / Fuera (solo emojis) -->
             <div class="location-switch" id="locationSwitch" role="radiogroup" aria-label="Ubicación">
                 <button type="button" class="loc-opt active" data-location="home" aria-pressed="true" aria-label="En casa" title="En casa">
                     <span class="loc-emoji" aria-hidden="true">🏠</span>
@@ -95,7 +94,6 @@
                 </button>
             </div>
 
-            <!-- 5 cajas de satisfacción con emojis -->
             <div class="satisfaction-grid" id="satisfactionPicker" role="radiogroup" aria-label="Satisfacción">
                 {% for val, emoji in satisfaction_choices %}
                 <button type="button" class="sat-box" data-sat="{{ val }}" aria-label="Nivel {{ val }}">
@@ -104,17 +102,16 @@
                 {% endfor %}
             </div>
 
-            <!-- Desplegable opcional para Toilet Tale semanal -->
             <div class="tale-drawer-block">
                 <button type="button" class="btn-ghost btn-sm tale-toggle-btn" id="toggleTaleBoxBtn">
-                    ✍️ Toilet Tale
+                    ✍️ Añadir Historia corriente
                 </button>
 
                 <div class="tale-input-wrap hidden" id="taleInputWrap">
                     <textarea id="taleTextarea"
                               maxlength="280"
                               rows="3"
-                              placeholder="Cuenta cómo ha ido la experiencia... (1 publicación a la semana)"></textarea>
+                              placeholder="Cuenta tu Historia corriente... (1 publicación a la semana)"></textarea>
                     <div class="tale-input-foot">
                         <span class="muted-text" id="taleWeeklyHint"></span>
                         <span class="mono muted-text" id="taleCharCount">0 / 280</span>
@@ -143,27 +140,27 @@
 
     <!-- Bento Grid de métricas -->
     <section class="bento-metrics">
-        <article class="bento-card metric-card spotlight-card">
+        <article class="bento-card metric-card spotlight-card kinetic-card">
             <span class="metric-label">Hoy</span>
             <div class="metric-value mono" data-metric-key="today">{{ metrics_poop.today }}</div>
         </article>
 
-        <article class="bento-card metric-card spotlight-card">
+        <article class="bento-card metric-card spotlight-card kinetic-card">
             <span class="metric-label">Semana</span>
             <div class="metric-value mono" data-metric-key="week">{{ metrics_poop.week }}</div>
         </article>
 
-        <article class="bento-card metric-card spotlight-card">
+        <article class="bento-card metric-card spotlight-card kinetic-card">
             <span class="metric-label">Mes</span>
             <div class="metric-value mono" data-metric-key="month">{{ metrics_poop.month }}</div>
         </article>
 
-        <article class="bento-card metric-card spotlight-card">
+        <article class="bento-card metric-card spotlight-card kinetic-card">
             <span class="metric-label">Año</span>
             <div class="metric-value mono" data-metric-key="year">{{ metrics_poop.year }}</div>
         </article>
 
-        <article class="bento-card metric-card metric-card-featured spotlight-card">
+        <article class="bento-card metric-card metric-card-featured spotlight-card kinetic-card">
             <span class="metric-label" id="avgMetricLabel">Media diaria</span>
             <div class="metric-value mono accent-text" id="avgMetricValue" data-metric-key="daily_avg">{{ metrics_poop.daily_avg }}</div>
             <div class="metric-footer">
@@ -199,7 +196,7 @@
             </div>
             <ul class="recent-list" id="recentLogsList">
                 {% for log in recent_logs %}
-                <li class="recent-item" data-log-id="{{ log.id }}">
+                <li class="recent-item" data-log-id="{{ log.id }}" data-log-type="{{ log.log_type }}">
                     <span class="recent-pill recent-{{ log.log_type }}">
                         {% if log.log_type == 'poop' %}
                             💩 Poop
@@ -212,7 +209,7 @@
                         {% endif %}
                     </span>
                     <span class="mono recent-time">{{ log.created_at|date:"H:i" }}</span>
-                    <button type="button" class="delete-log-btn" data-delete-url="{% url 'delete_log_api' log.id %}" title="Eliminar registro">×</button>
+                    <button type="button" class="delete-log-btn" data-delete-url="{% url 'delete_log_api' log.id %}" data-log-type="{{ log.log_type }}" title="Eliminar registro">×</button>
                 </li>
                 {% empty %}
                 <li class="empty-note" id="emptyRecentNote">Sin registros hoy.</li>
@@ -236,7 +233,6 @@
             </div>
         </div>
 
-        <!-- Paneles totales: Poop, Pee, Wash (4x5 de arriba a abajo) -->
         {% for group_key, items in count_panels.items %}
         <div class="ach-panel-wrap {% if group_key != 'poop_count' %}hidden{% endif %}" data-ach-panel="{{ group_key }}">
             <div class="achievements-grid-5x4">
@@ -258,7 +254,6 @@
         </div>
         {% endfor %}
 
-        <!-- Paneles por franja de 6h: Poop times, Pee times, Wash times -->
         {% for group_key, slots in slot_panels.items %}
         <div class="ach-panel-wrap hidden" data-ach-panel="{{ group_key }}">
             <div class="slots-grid">

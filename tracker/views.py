@@ -29,7 +29,7 @@ from .models import (
     Friendship,
     Group,
     Log,
-    SavedTale,
+    Notification,
     TaleLike,
     ToiletTale,
     UserAchievement,
@@ -38,14 +38,17 @@ from .services import (
     _local_day_bounds,
     can_publish_tale_this_week,
     check_combo,
+    create_notification,
     evaluate_achievements,
     get_or_create_profile,
     get_social_chart_data,
     get_top_achievements_by_category,
+    get_unread_notifications_count,
     get_user_friends,
     get_user_likes_received,
     get_user_metrics,
     process_avatar_image,
+    serialize_notifications,
     serialize_tales,
 )
 
@@ -78,6 +81,32 @@ def _all_metrics_payload(user):
         'poop': get_user_metrics(user, log_type=Log.LogType.POOP),
         'pee': get_user_metrics(user, log_type=Log.LogType.PEE),
         'wash': get_user_metrics(user, log_type=Log.LogType.WASH),
+    }
+
+
+def _base_nav_context(user):
+    """Contexto común para la barra superior (avatar, solicitudes y campana de notificaciones)."""
+    if not user or not user.is_authenticated:
+        return {
+            'profile': None,
+            'pending_requests_count': 0,
+            'unread_notifications_count': 0,
+            'initial_notifications_json': '[]',
+        }
+
+    profile = get_or_create_profile(user)
+    pending_requests_count = Friendship.objects.filter(
+        to_user=user,
+        accepted=False,
+    ).count()
+    unread_count = get_unread_notifications_count(user)
+    recent_notifs = serialize_notifications(user, limit=30)
+
+    return {
+        'profile': profile,
+        'pending_requests_count': pending_requests_count,
+        'unread_notifications_count': unread_count,
+        'initial_notifications_json': json.dumps(recent_notifs),
     }
 
 
@@ -132,7 +161,7 @@ def logout_view(request):
 
 @login_required
 def inicio(request):
-    profile = get_or_create_profile(request.user)
+    nav_ctx = _base_nav_context(request.user)
     metrics_payload = _all_metrics_payload(request.user)
 
     today = timezone.localdate()
@@ -195,19 +224,13 @@ def inicio(request):
 
     unlocked_total = len(unlocked_map)
     achievements_total = all_achievements.count()
-
-    pending_requests_count = Friendship.objects.filter(
-        to_user=request.user,
-        accepted=False,
-    ).count()
-
     can_publish_tale, next_tale_date = can_publish_tale_this_week(request.user)
 
     return render(
         request,
         'tracker/inicio.html',
         {
-            'profile': profile,
+            **nav_ctx,
             'metrics_json': json.dumps(metrics_payload),
             'metrics_all': metrics_payload['all'],
             'metrics_poop': metrics_payload['poop'],
@@ -218,7 +241,6 @@ def inicio(request):
             'slot_panels': slot_panels,
             'unlocked_total': unlocked_total,
             'achievements_total': achievements_total,
-            'pending_requests_count': pending_requests_count,
             'can_publish_tale': can_publish_tale,
             'next_tale_date': next_tale_date,
             'satisfaction_choices': list(SATISFACTION_EMOJIS.items()),
@@ -228,7 +250,7 @@ def inicio(request):
 
 @login_required
 def perfil(request, username=None):
-    profile = get_or_create_profile(request.user)
+    nav_ctx = _base_nav_context(request.user)
 
     if username:
         viewed_user = get_object_or_404(User, username__iexact=username)
@@ -245,15 +267,8 @@ def perfil(request, username=None):
     top_achievements = get_top_achievements_by_category(viewed_user)
 
     likes_received_total = get_user_likes_received(viewed_user)
-    user_tales_qs = ToiletTale.objects.filter(user=viewed_user).order_by('-created_at')[:30]
-    user_tales = serialize_tales(user_tales_qs, viewer=request.user, anonymous=False)
-
     unlocked_total = UserAchievement.objects.filter(user=viewed_user).count()
     achievements_total = Achievement.objects.count()
-    pending_requests_count = Friendship.objects.filter(
-        to_user=request.user,
-        accepted=False,
-    ).count()
 
     account_form = AccountProfileForm(user=request.user) if is_own_profile else None
     password_form = CustomPasswordChangeForm(user=request.user) if is_own_profile else None
@@ -262,7 +277,7 @@ def perfil(request, username=None):
         request,
         'tracker/perfil.html',
         {
-            'profile': profile,
+            **nav_ctx,
             'viewed_user': viewed_user,
             'viewed_profile': viewed_profile,
             'is_own_profile': is_own_profile,
@@ -274,56 +289,62 @@ def perfil(request, username=None):
             'metrics_wash': metrics_wash,
             'top_achievements': top_achievements,
             'likes_received_total': likes_received_total,
-            'user_tales': user_tales,
             'unlocked_total': unlocked_total,
             'achievements_total': achievements_total,
-            'pending_requests_count': pending_requests_count,
         },
     )
 
 
 @login_required
 def toilet_tales(request):
-    """Pestaña Toilet Tales: Feed anónimo random + tus guardados."""
-    profile = get_or_create_profile(request.user)
+    """Pestaña Historias corrientes: Explorar random (anónimo) y Me gusta (tus guardadas)."""
+    nav_ctx = _base_nav_context(request.user)
     active_tab = request.GET.get('tab', 'explore')
-    if active_tab not in ('explore', 'saved'):
+    if active_tab == 'saved':
+        active_tab = 'liked'
+    if active_tab not in ('explore', 'liked'):
         active_tab = 'explore'
 
     random_qs = (
         ToiletTale.objects.exclude(user=request.user)
-        .order_by('?')[:20]
+        .order_by('?')[:24]
     )
-    explore_tales = serialize_tales(random_qs, viewer=request.user, anonymous=True)
+    explore_tales = serialize_tales(random_qs, viewer=request.user)
 
-    saved_entries = (
-        SavedTale.objects.filter(user=request.user)
+    liked_entries = (
+        TaleLike.objects.filter(user=request.user)
         .select_related('tale')
         .order_by('-created_at')
     )
-    saved_tales = serialize_tales(
-        [entry.tale for entry in saved_entries],
+    liked_tales = serialize_tales(
+        [entry.tale for entry in liked_entries],
         viewer=request.user,
-        anonymous=True,
     )
-
-    can_publish_tale, next_tale_date = can_publish_tale_this_week(request.user)
-    pending_requests_count = Friendship.objects.filter(
-        to_user=request.user,
-        accepted=False,
-    ).count()
 
     return render(
         request,
         'tracker/toilet_tales.html',
         {
-            'profile': profile,
+            **nav_ctx,
             'active_tab': active_tab,
             'explore_tales': explore_tales,
-            'saved_tales': saved_tales,
-            'can_publish_tale': can_publish_tale,
-            'next_tale_date': next_tale_date,
-            'pending_requests_count': pending_requests_count,
+            'liked_tales': liked_tales,
+        },
+    )
+
+
+def tale_detail(request, tale_id):
+    """Página individual para abrir una Historia corriente compartida por enlace."""
+    tale = get_object_or_404(ToiletTale, id=tale_id)
+    tale_data = serialize_tales([tale], viewer=request.user)[0]
+    nav_ctx = _base_nav_context(request.user)
+
+    return render(
+        request,
+        'tracker/tale_detail.html',
+        {
+            **nav_ctx,
+            'tale': tale_data,
         },
     )
 
@@ -332,18 +353,19 @@ def toilet_tales(request):
 def tales_random_api(request):
     random_qs = (
         ToiletTale.objects.exclude(user=request.user)
-        .order_by('?')[:20]
+        .order_by('?')[:24]
     )
-    tales = serialize_tales(random_qs, viewer=request.user, anonymous=True)
+    tales = serialize_tales(random_qs, viewer=request.user)
     return JsonResponse({'ok': True, 'tales': tales})
 
 
 @login_required
 @require_POST
 def toggle_tale_like_api(request, tale_id):
+    """Dar Me gusta a una Historia corriente (también la guarda en tu pestaña 'Me gusta')."""
     tale = get_object_or_404(ToiletTale, id=tale_id)
     if tale.user_id == request.user.id:
-        return JsonResponse({'ok': False, 'error': 'No puedes darte like a tu propia nota.'}, status=400)
+        return JsonResponse({'ok': False, 'error': 'No puedes dar Me gusta a tu propia historia.'}, status=400)
 
     existing = TaleLike.objects.filter(user=request.user, tale=tale).first()
     if existing:
@@ -353,29 +375,36 @@ def toggle_tale_like_api(request, tale_id):
         TaleLike.objects.create(user=request.user, tale=tale)
         liked = True
 
+        # Notificación anónima al autor evitando spam si se pulsa varias veces seguidas
+        share_url = reverse('tale_detail', args=[tale.id])
+        recent_cutoff = timezone.now() - timedelta(minutes=5)
+        already_notified = Notification.objects.filter(
+            user=tale.user,
+            notif_type=Notification.NotifType.TALE_LIKE,
+            url=share_url,
+            created_at__gte=recent_cutoff,
+        ).exists()
+        if not already_notified:
+            create_notification(
+                user=tale.user,
+                notif_type=Notification.NotifType.TALE_LIKE,
+                emoji='❤️',
+                title='Nuevo Me gusta',
+                message='A alguien le ha gustado tu Historia corriente.',
+                url=share_url,
+            )
+
     likes_count = TaleLike.objects.filter(tale=tale).count()
+    user_liked_total = TaleLike.objects.filter(user=request.user).count()
     author_likes_total = get_user_likes_received(tale.user)
+
     return JsonResponse({
         'ok': True,
         'liked': liked,
         'likes_count': likes_count,
+        'user_liked_total': user_liked_total,
         'author_likes_total': author_likes_total,
     })
-
-
-@login_required
-@require_POST
-def toggle_tale_save_api(request, tale_id):
-    tale = get_object_or_404(ToiletTale, id=tale_id)
-    existing = SavedTale.objects.filter(user=request.user, tale=tale).first()
-    if existing:
-        existing.delete()
-        saved = False
-    else:
-        SavedTale.objects.create(user=request.user, tale=tale)
-        saved = True
-
-    return JsonResponse({'ok': True, 'saved': saved})
 
 
 @login_required
@@ -448,17 +477,49 @@ def create_log_api(request):
         return JsonResponse({'ok': False, 'error': 'Tipo de registro no válido.'}, status=400)
 
     log = Log.objects.create(user=request.user, log_type=log_type)
-    is_combo = check_combo(request.user, log)
+    combo_type = check_combo(request.user, log)
     newly_unlocked = evaluate_achievements(request.user, log)
     can_publish_tale, next_tale_date = can_publish_tale_this_week(request.user)
+
+    if combo_type == Log.ComboType.POOP_PEE:
+        create_notification(
+            user=request.user,
+            notif_type=Notification.NotifType.COMBO,
+            emoji='🔥',
+            title='¡COMBO 💩 + 💧!',
+            message='Doble golpe en menos de 2 minutos.',
+            url=reverse('inicio'),
+        )
+    elif combo_type == Log.ComboType.PEE_WASH:
+        create_notification(
+            user=request.user,
+            notif_type=Notification.NotifType.COMBO,
+            emoji='🚿',
+            title='¡COMBO en la ducha! 💧 + 🚿',
+            message='Aprovechando el agua como un profesional.',
+            url=reverse('inicio'),
+        )
+
+    for ach in newly_unlocked:
+        create_notification(
+            user=request.user,
+            notif_type=Notification.NotifType.ACHIEVEMENT,
+            emoji='🏆',
+            title='Logro desbloqueado',
+            message=ach.title,
+            url=reverse('inicio'),
+        )
 
     local_dt = timezone.localtime(log.created_at)
 
     return JsonResponse({
         'ok': True,
-        'combo': is_combo,
+        'combo': bool(combo_type),
+        'combo_type': combo_type,
         'can_publish_tale': can_publish_tale,
         'next_tale_date': next_tale_date,
+        'unread_notifications_count': get_unread_notifications_count(request.user),
+        'notifications': serialize_notifications(request.user, limit=30),
         'log': {
             'id': log.id,
             'log_type': log.log_type,
@@ -481,7 +542,7 @@ def create_log_api(request):
 @login_required
 @require_POST
 def update_log_details_api(request, log_id):
-    """Guarda ubicación (casa/fuera), satisfacción (1–5) y opcionalmente publica Toilet Tale semanal."""
+    """Guarda ubicación (casa/fuera), satisfacción (1–5) y opcionalmente publica Historia corriente."""
     log = get_object_or_404(Log, id=log_id, user=request.user, log_type=Log.LogType.POOP)
 
     try:
@@ -507,12 +568,12 @@ def update_log_details_api(request, log_id):
 
     if publish_tale:
         if len(tale_text) > 280:
-            return JsonResponse({'ok': False, 'error': 'El Toilet Tale no puede superar 280 caracteres.'}, status=400)
+            return JsonResponse({'ok': False, 'error': 'La Historia corriente no puede superar 280 caracteres.'}, status=400)
 
         can_publish, next_date = can_publish_tale_this_week(request.user)
         if not can_publish:
             return JsonResponse(
-                {'ok': False, 'error': f'Ya gastaste tu Toilet Tale esta semana. Disponible el {next_date}.'},
+                {'ok': False, 'error': f'Ya gastaste tu Historia corriente esta semana. Disponible el {next_date}.'},
                 status=400,
             )
 
@@ -521,8 +582,9 @@ def update_log_details_api(request, log_id):
     log.save(update_fields=['location', 'satisfaction'])
 
     published_tale = False
+    share_url = ''
     if publish_tale:
-        ToiletTale.objects.update_or_create(
+        tale_obj, _ = ToiletTale.objects.update_or_create(
             log=log,
             defaults={
                 'user': request.user,
@@ -532,11 +594,13 @@ def update_log_details_api(request, log_id):
             },
         )
         published_tale = True
+        share_url = reverse('tale_detail', args=[tale_obj.id])
 
     can_publish_after, next_date_after = can_publish_tale_this_week(request.user)
     return JsonResponse({
         'ok': True,
         'published_tale': published_tale,
+        'share_url': share_url,
         'can_publish_tale': can_publish_after,
         'next_tale_date': next_date_after,
         'log': {
@@ -583,18 +647,34 @@ def _serialize_incoming_requests(user):
 
 @login_required
 def notifications_api(request):
-    """Devuelve solicitudes de amistad pendientes en tiempo real para el resto de pantallas."""
-    items = _serialize_incoming_requests(request.user)
+    """Devuelve solicitudes de amistad + historial de notificaciones persistentes."""
+    incoming_items = _serialize_incoming_requests(request.user)
     friends_count = Friendship.objects.filter(
         Q(from_user=request.user) | Q(to_user=request.user),
         accepted=True,
     ).count()
 
     return JsonResponse({
-        'pending_count': len(items),
-        'incoming_requests': items,
+        'pending_count': len(incoming_items),
+        'incoming_requests': incoming_items,
         'friends_count': friends_count,
+        'unread_count': get_unread_notifications_count(request.user),
+        'notifications': serialize_notifications(request.user, limit=30),
     })
+
+
+@login_required
+@require_POST
+def mark_notifications_read_api(request):
+    Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+    return JsonResponse({'ok': True, 'unread_count': 0})
+
+
+@login_required
+@require_POST
+def clear_notifications_api(request):
+    Notification.objects.filter(user=request.user).delete()
+    return JsonResponse({'ok': True, 'unread_count': 0})
 
 
 def _resolve_social_scope(user, scope_param):
@@ -666,7 +746,7 @@ def _build_social_chart_response(request):
 
 @login_required
 def social(request):
-    profile = get_or_create_profile(request.user)
+    nav_ctx = _base_nav_context(request.user)
     ctx_data = _build_social_chart_response(request)
 
     user_groups = (
@@ -688,7 +768,7 @@ def social(request):
         request,
         'tracker/social.html',
         {
-            'profile': profile,
+            **nav_ctx,
             'chart_data_json': json.dumps(ctx_data['chart_data']),
             'target_date': ctx_data['target_date'].strftime('%Y-%m-%d'),
             'today_iso': ctx_data['today_iso'],
@@ -703,7 +783,6 @@ def social(request):
             'incoming_requests': incoming_requests,
             'outgoing_requests': outgoing_requests,
             'group_form': GroupCreateForm(),
-            'pending_requests_count': incoming_requests.count(),
         },
     )
 
@@ -716,9 +795,8 @@ def social_chart_api(request):
 
 @login_required
 def social_live_api(request):
-    """Auto-refresh completo de la pantalla Social."""
+    """Auto-refresh completo de la pantalla Social + campana de notificaciones."""
     ctx_data = _build_social_chart_response(request)
-
     incoming_items = _serialize_incoming_requests(request.user)
 
     outgoing_qs = (
@@ -773,6 +851,8 @@ def social_live_api(request):
         'groups': groups_items,
         'groups_count': len(groups_items),
         'chart': ctx_data['chart_data'],
+        'unread_count': get_unread_notifications_count(request.user),
+        'notifications': serialize_notifications(request.user, limit=30),
     })
 
 
@@ -804,12 +884,28 @@ def send_friend_request(request):
         elif existing.from_user_id == target.id:
             existing.accepted = True
             existing.save()
+            create_notification(
+                user=target,
+                notif_type=Notification.NotifType.FRIEND_ACCEPTED,
+                emoji='🎉',
+                title='Solicitud aceptada',
+                message=f'{request.user.username} ahora es tu amigo.',
+                url=reverse('perfil_usuario', args=[request.user.username]),
+            )
             messages.success(request, f'¡Ahora tú y {target.username} sois amigos!')
         else:
             messages.info(request, f'Ya enviaste una solicitud a {target.username}.')
         return redirect('social')
 
     Friendship.objects.create(from_user=request.user, to_user=target, accepted=False)
+    create_notification(
+        user=target,
+        notif_type=Notification.NotifType.FRIEND_REQUEST,
+        emoji='🤝',
+        title='Nueva solicitud de amistad',
+        message=f'{request.user.username} quiere añadirte como amigo.',
+        url=reverse('social'),
+    )
     messages.success(request, f'Solicitud enviada a {target.username}.')
     return redirect('social')
 
@@ -826,6 +922,14 @@ def respond_friend_request(request, friendship_id, action):
     if action == 'accept' and friendship.to_user_id == request.user.id:
         friendship.accepted = True
         friendship.save()
+        create_notification(
+            user=friendship.from_user,
+            notif_type=Notification.NotifType.FRIEND_ACCEPTED,
+            emoji='🎉',
+            title='Solicitud aceptada',
+            message=f'{request.user.username} ha aceptado tu solicitud.',
+            url=reverse('perfil_usuario', args=[request.user.username]),
+        )
         messages.success(request, f'Solicitud de {friendship.from_user.username} aceptada.')
     elif action in ('reject', 'remove'):
         friendship.delete()

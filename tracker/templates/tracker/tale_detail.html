@@ -1,0 +1,85 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Historia corriente · KKππ{% endblock %}
+
+{% block content %}
+<section class="tale-detail-shell">
+    {% if not request.user.is_authenticated %}
+    <div class="tale-guest-header">
+        <a href="{% url 'login' %}" class="brand">
+            <img src="{% static 'tracker/img/logo.jpeg' %}" alt="KKππ" class="brand-logo" onerror="this.style.display='none'">
+            <span class="brand-name">KK<span>ππ</span></span>
+        </a>
+        <a href="{% url 'login' %}" class="btn-primary btn-sm">Entrar en KKππ</a>
+    </div>
+    {% endif %}
+
+    <article class="tale-card tale-detail-card bento-card spotlight-card kinetic-card" data-tale-id="{{ tale.id }}">
+        <div class="tale-detail-top">
+            <span class="chip">Historia corriente</span>
+            {% if tale.satisfaction_emoji or tale.location %}
+            <div class="tale-emoji-bar">
+                {% if tale.satisfaction_emoji %}
+                <span class="tale-emoji-icon" aria-hidden="true">{{ tale.satisfaction_emoji }}</span>
+                {% endif %}
+                {% if tale.location == 'home' %}
+                <span class="tale-emoji-icon" title="En casa" aria-label="En casa">🏠</span>
+                {% elif tale.location == 'away' %}
+                <span class="tale-emoji-icon" title="Fuera de casa" aria-label="Fuera de casa">🌍</span>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <p class="tale-content tale-detail-content">{{ tale.content }}</p>
+
+        <div class="tale-card-foot tale-x-foot">
+            {% if request.user.is_authenticated and not tale.is_own %}
+            <button type="button"
+                    class="tale-x-btn tale-x-like js-tale-like {% if tale.is_liked %}is-active{% endif %}"
+                    data-like-url="{{ tale.like_url }}"
+                    aria-label="Me gusta">
+                <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+                <span class="mono js-like-count">{{ tale.likes_count }}</span>
+            </button>
+            {% elif not request.user.is_authenticated %}
+            <a href="{% url 'login' %}" class="tale-x-btn tale-x-like" title="Inicia sesión para dar Me gusta">
+                <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+                <span class="mono">{{ tale.likes_count }}</span>
+            </a>
+            {% else %}
+            <span class="tale-x-static mono">
+                <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+                <span>{{ tale.likes_count }}</span>
+            </span>
+            {% endif %}
+
+            <button type="button"
+                    class="tale-x-btn tale-x-share js-tale-share"
+                    data-share-url="{{ tale.share_url }}"
+                    aria-label="Compartir historia"
+                    title="Copiar enlace para compartir">
+                <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+                    <polyline points="16 6 12 2 8 6"/>
+                    <line x1="12" y1="2" x2="12" y2="15"/>
+                </svg>
+            </button>
+        </div>
+    </article>
+
+    <div class="tale-detail-back">
+        {% if request.user.is_authenticated %}
+        <a href="{% url 'toilet_tales' %}" class="btn-ghost">← Ver más Historias corrientes</a>
+        {% else %}
+        <a href="{% url 'login' %}" class="btn-primary">Únete a KKππ para leer más</a>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

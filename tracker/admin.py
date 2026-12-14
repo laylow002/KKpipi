@@ -5,8 +5,8 @@ from .models import (
     Friendship,
     Group,
     Log,
+    Notification,
     Profile,
-    SavedTale,
     TaleLike,
     ToiletTale,
     UserAchievement,
@@ -35,8 +35,8 @@ class GroupAdmin(admin.ModelAdmin):
 
 @admin.register(Log)
 class LogAdmin(admin.ModelAdmin):
-    list_display = ('user', 'log_type', 'location', 'satisfaction', 'is_combo', 'created_at')
-    list_filter = ('log_type', 'location', 'satisfaction', 'is_combo', 'created_at')
+    list_display = ('user', 'log_type', 'location', 'satisfaction', 'is_combo', 'combo_type', 'created_at')
+    list_filter = ('log_type', 'location', 'satisfaction', 'is_combo', 'combo_type', 'created_at')
     search_fields = ('user__username',)
 
 
@@ -67,7 +67,8 @@ class TaleLikeAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'tale__content')
 
 
-@admin.register(SavedTale)
-class SavedTaleAdmin(admin.ModelAdmin):
-    list_display = ('user', 'tale', 'created_at')
-    search_fields = ('user__username', 'tale__content')
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ('user', 'notif_type', 'title', 'is_read', 'created_at')
+    list_filter = ('notif_type', 'is_read', 'created_at')
+    search_fields = ('user__username', 'title', 'message')

@@ -6,7 +6,7 @@
 {% block content %}
 <section class="profile-layout">
     <!-- Cabecera pública del perfil: Avatar + 3 rachas + Likes recibidos a la derecha -->
-    <article class="bento-card profile-public-hero spotlight-card">
+    <article class="bento-card profile-public-hero spotlight-card kinetic-card">
         <div class="profile-public-left">
             <div class="avatar-ring avatar-ring-lg">
                 {% if viewed_profile.avatar %}
@@ -25,7 +25,6 @@
             </div>
         </div>
 
-        <!-- 3 Rachas con fuego + Likes recibidos a la derecha -->
         <div class="profile-hero-badges">
             <div class="streak-pair streak-trio profile-streaks">
                 <div class="streak-pill {% if metrics_poop.streak > 0 %}is-lit{% endif %}">
@@ -65,11 +64,11 @@
                 </div>
             </div>
 
-            <div class="likes-received-pill" title="Likes recibidos en Toilet Tales">
+            <div class="likes-received-pill" title="Me gusta recibidos en Historias corrientes">
                 <span class="likes-heart" aria-hidden="true">❤️</span>
                 <div class="likes-meta">
                     <strong class="mono" id="profileLikesCount">{{ likes_received_total }}</strong>
-                    <span>Likes</span>
+                    <span>Me gusta</span>
                 </div>
             </div>
         </div>
@@ -77,7 +76,7 @@
 
     <!-- Estadísticas de Poop, Pee y Wash -->
     <section class="profile-stats-grid profile-stats-trio">
-        <article class="bento-card stat-showcase-card spotlight-card">
+        <article class="bento-card stat-showcase-card spotlight-card kinetic-card">
             <div class="stat-showcase-head">
                 <span class="stat-showcase-emoji">💩</span>
                 <h2>Poop</h2>
@@ -98,7 +97,7 @@
             </div>
         </article>
 
-        <article class="bento-card stat-showcase-card spotlight-card">
+        <article class="bento-card stat-showcase-card spotlight-card kinetic-card">
             <div class="stat-showcase-head">
                 <span class="stat-showcase-emoji">💧</span>
                 <h2>Pee</h2>
@@ -119,7 +118,7 @@
             </div>
         </article>
 
-        <article class="bento-card stat-showcase-card spotlight-card">
+        <article class="bento-card stat-showcase-card spotlight-card kinetic-card">
             <div class="stat-showcase-head">
                 <span class="stat-showcase-emoji">🚿</span>
                 <h2>Wash</h2>

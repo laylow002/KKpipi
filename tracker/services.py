@@ -17,8 +17,8 @@ from .models import (
     Achievement,
     Friendship,
     Log,
+    Notification,
     Profile,
-    SavedTale,
     TaleLike,
     ToiletTale,
     UserAchievement,
@@ -245,23 +245,11 @@ def get_user_metrics(user, log_type=None):
     }
 
 
-def check_combo(user, log):
-    """
-    Activa COMBO solo para Poop <-> Pee (Wash no cuenta).
-    Exige un registro del tipo contrario en los últimos 5 min posterior al último COMBO.
-    """
-    if log.log_type not in (Log.LogType.POOP, Log.LogType.PEE):
-        return False
-
-    opposite_type = (
-        Log.LogType.PEE if log.log_type == Log.LogType.POOP else Log.LogType.POOP
-    )
-    window_start = log.created_at - timedelta(minutes=5)
-
-    last_combo = (
+def _find_partner_for_combo(user, log, partner_type, combo_kind, window_start):
+    last_same_combo = (
         Log.objects.filter(
             user=user,
-            is_combo=True,
+            combo_type=combo_kind,
             created_at__lte=log.created_at,
         )
         .exclude(id=log.id)
@@ -272,28 +260,65 @@ def check_combo(user, log):
     qs = (
         Log.objects.filter(
             user=user,
-            log_type=opposite_type,
+            log_type=partner_type,
             created_at__gte=window_start,
             created_at__lte=log.created_at,
         )
         .exclude(id=log.id)
     )
 
-    if last_combo:
-        qs = qs.filter(created_at__gt=last_combo.created_at)
+    if last_same_combo:
+        qs = qs.filter(created_at__gt=last_same_combo.created_at)
 
-    if qs.exists():
+    return qs.order_by('-created_at').first()
+
+
+def check_combo(user, log):
+    """
+    Ventana de 2 minutos con dos combos posibles:
+    - 'poop_pee': Poop <-> Pee
+    - 'pee_wash': Pee <-> Wash (mear en la ducha)
+    Devuelve el string del combo disparado o '' si no hay combo.
+    """
+    window_start = log.created_at - timedelta(minutes=2)
+    triggered = ''
+
+    if log.log_type == Log.LogType.POOP:
+        if _find_partner_for_combo(user, log, Log.LogType.PEE, Log.ComboType.POOP_PEE, window_start):
+            triggered = Log.ComboType.POOP_PEE
+
+    elif log.log_type == Log.LogType.WASH:
+        if _find_partner_for_combo(user, log, Log.LogType.PEE, Log.ComboType.PEE_WASH, window_start):
+            triggered = Log.ComboType.PEE_WASH
+
+    elif log.log_type == Log.LogType.PEE:
+        partner_poop = _find_partner_for_combo(user, log, Log.LogType.POOP, Log.ComboType.POOP_PEE, window_start)
+        partner_wash = _find_partner_for_combo(user, log, Log.LogType.WASH, Log.ComboType.PEE_WASH, window_start)
+
+        if partner_poop and partner_wash:
+            triggered = (
+                Log.ComboType.PEE_WASH
+                if partner_wash.created_at >= partner_poop.created_at
+                else Log.ComboType.POOP_PEE
+            )
+        elif partner_wash:
+            triggered = Log.ComboType.PEE_WASH
+        elif partner_poop:
+            triggered = Log.ComboType.POOP_PEE
+
+    if triggered:
         log.is_combo = True
-        log.save(update_fields=['is_combo'])
-        return True
+        log.combo_type = triggered
+        log.save(update_fields=['is_combo', 'combo_type'])
+        return triggered
 
-    return False
+    return ''
 
 
 def get_social_chart_data(users, target_date, log_type):
     """
     Prepara los bloques apilados y la leyenda para la vista Social:
-    - Poop / Pee: vista diaria con hora exacta (y satisfacción/ubicación/tale para Poop).
+    - Poop / Pee: vista diaria con hora exacta (y satisfacción/ubicación para Poop).
     - Wash: vista semanal (lunes a domingo) mostrando el día de la semana en cada bloque.
     """
     users_list = list(users)
@@ -318,7 +343,7 @@ def get_social_chart_data(users, target_date, log_type):
             created_at__gte=start_dt,
             created_at__lt=end_dt,
         )
-        .select_related('user', 'user__profile', 'toilet_tale')
+        .select_related('user', 'user__profile')
         .order_by('created_at')
     )
 
@@ -327,13 +352,6 @@ def get_social_chart_data(users, target_date, log_type):
         local_dt = timezone.localtime(log.created_at)
         exact_time = local_dt.strftime('%H:%M')
         day_short = WEEKDAY_SHORT_ES[local_dt.weekday()]
-
-        tale_text = ''
-        try:
-            if log.toilet_tale:
-                tale_text = log.toilet_tale.content
-        except ToiletTale.DoesNotExist:
-            tale_text = ''
 
         logs_by_user[log.user_id].append({
             'id': log.id,
@@ -345,7 +363,6 @@ def get_social_chart_data(users, target_date, log_type):
             'location_label': LOCATION_LABELS.get(log.location, ''),
             'satisfaction': log.satisfaction,
             'satisfaction_emoji': SATISFACTION_EMOJIS.get(log.satisfaction, ''),
-            'tale_text': tale_text,
         })
 
     columns = []
@@ -405,7 +422,6 @@ def evaluate_achievements(user, log):
 
     newly_unlocked = []
 
-    # 1) Logros de cantidad total
     total_count = Log.objects.filter(user=user, log_type=log_type).count()
     count_candidates = Achievement.objects.filter(
         log_type=log_type,
@@ -418,7 +434,6 @@ def evaluate_achievements(user, log):
         if created:
             newly_unlocked.append(ach)
 
-    # 2) Logros de cantidad acumulada dentro de la franja de 6 horas
     target_slot = get_time_slot(timezone.localtime(log.created_at).hour)
 
     slot_count = 0
@@ -478,7 +493,7 @@ def get_top_achievements_by_category(user):
 
 
 # =========================================================
-# TOILET TALES: límite semanal, likes y serialización
+# HISTORIAS CORRIENTES: límite semanal, likes y enlace compartible
 # =========================================================
 
 def can_publish_tale_this_week(user):
@@ -491,23 +506,24 @@ def can_publish_tale_this_week(user):
 
 
 def get_user_likes_received(user):
-    """Devuelve el total de likes recibidos por un usuario en todos sus Toilet Tales."""
+    """Devuelve el total de likes recibidos por un usuario en todas sus Historias corrientes."""
     return TaleLike.objects.filter(tale__user=user).count()
 
 
-def serialize_tales(tales_iterable, viewer, anonymous=False):
-    """Convierte una lista/QuerySet de ToiletTale a diccionarios listos para template o JSON."""
+def serialize_tales(tales_iterable, viewer=None):
+    """Convierte Historias corrientes a diccionarios anónimos con Like y enlace para compartir."""
     tales_list = list(tales_iterable)
     if not tales_list:
         return []
 
     tale_ids = [t.id for t in tales_list]
-    liked_ids = set(
-        TaleLike.objects.filter(user=viewer, tale_id__in=tale_ids).values_list('tale_id', flat=True)
-    )
-    saved_ids = set(
-        SavedTale.objects.filter(user=viewer, tale_id__in=tale_ids).values_list('tale_id', flat=True)
-    )
+    is_auth = bool(viewer and getattr(viewer, 'is_authenticated', False))
+
+    liked_ids = set()
+    if is_auth:
+        liked_ids = set(
+            TaleLike.objects.filter(user=viewer, tale_id__in=tale_ids).values_list('tale_id', flat=True)
+        )
 
     counts_map = dict(
         TaleLike.objects.filter(tale_id__in=tale_ids)
@@ -518,28 +534,66 @@ def serialize_tales(tales_iterable, viewer, anonymous=False):
 
     result = []
     for tale in tales_list:
-        local_dt = timezone.localtime(tale.created_at)
-        item = {
+        result.append({
             'id': tale.id,
             'content': tale.content,
             'location': tale.location or '',
             'location_label': LOCATION_LABELS.get(tale.location, ''),
             'satisfaction': tale.satisfaction,
             'satisfaction_emoji': SATISFACTION_EMOJIS.get(tale.satisfaction, ''),
-            'created_label': local_dt.strftime('%d/%m/%Y · %H:%M'),
             'likes_count': counts_map.get(tale.id, 0),
             'is_liked': tale.id in liked_ids,
-            'is_saved': tale.id in saved_ids,
-            'is_own': tale.user_id == viewer.id,
+            'is_own': is_auth and (tale.user_id == viewer.id),
             'like_url': reverse('toggle_tale_like_api', args=[tale.id]),
-            'save_url': reverse('toggle_tale_save_api', args=[tale.id]),
-            'delete_url': reverse('delete_tale_api', args=[tale.id]) if tale.user_id == viewer.id else '',
-        }
-        if not anonymous:
-            author_profile = get_or_create_profile(tale.user)
-            item['username'] = tale.user.username
-            item['profile_url'] = reverse('perfil_usuario', args=[tale.user.username])
-            item['avatar_url'] = author_profile.avatar.url if author_profile.avatar else ''
-        result.append(item)
+            'share_url': reverse('tale_detail', args=[tale.id]),
+        })
 
     return result
+
+
+# =========================================================
+# NOTIFICACIONES PERSISTENTES
+# =========================================================
+
+def create_notification(user, notif_type, title, message='', emoji='🔔', url=''):
+    """Guarda una notificación en el historial del usuario (máx. 50 más recientes)."""
+    notif = Notification.objects.create(
+        user=user,
+        notif_type=notif_type,
+        emoji=emoji,
+        title=title[:120],
+        message=message[:255],
+        url=url[:255],
+    )
+    stale_ids = list(
+        Notification.objects.filter(user=user)
+        .order_by('-created_at')
+        .values_list('id', flat=True)[50:]
+    )
+    if stale_ids:
+        Notification.objects.filter(id__in=stale_ids).delete()
+    return notif
+
+
+def get_unread_notifications_count(user):
+    if not user or not user.is_authenticated:
+        return 0
+    return Notification.objects.filter(user=user, is_read=False).count()
+
+
+def serialize_notifications(user, limit=30):
+    notifs = Notification.objects.filter(user=user).order_by('-created_at')[:limit]
+    items = []
+    for n in notifs:
+        local_dt = timezone.localtime(n.created_at)
+        items.append({
+            'id': n.id,
+            'notif_type': n.notif_type,
+            'emoji': n.emoji,
+            'title': n.title,
+            'message': n.message,
+            'url': n.url,
+            'is_read': n.is_read,
+            'time_label': local_dt.strftime('%d/%m · %H:%M'),
+        })
+    return items

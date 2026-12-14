@@ -5,7 +5,10 @@ from . import views
 urlpatterns = [
     path('', views.inicio, name='inicio'),
     path('social/', views.social, name='social'),
-    path('tales/', views.toilet_tales, name='toilet_tales'),
+
+    # Historias corrientes (feed anónimo + enlace individual compartible)
+    path('historias/', views.toilet_tales, name='toilet_tales'),
+    path('historias/<int:tale_id>/', views.tale_detail, name='tale_detail'),
 
     # Perfil propio y perfiles públicos de otros usuarios
     path('perfil/', views.perfil, name='perfil'),
@@ -27,17 +30,18 @@ urlpatterns = [
     path('grupos/unirse/', views.join_group, name='join_group'),
     path('grupos/<int:group_id>/salir/', views.leave_group, name='leave_group'),
 
-    # Endpoints JSON: registros, valoraciones y gráfica social
+    # Endpoints JSON: registros, valoraciones, gráfica social y notificaciones
     path('api/log/', views.create_log_api, name='create_log_api'),
     path('api/log/<int:log_id>/details/', views.update_log_details_api, name='update_log_details_api'),
     path('api/log/<int:log_id>/delete/', views.delete_log_api, name='delete_log_api'),
     path('api/social-chart/', views.social_chart_api, name='social_chart_api'),
     path('api/social-live/', views.social_live_api, name='social_live_api'),
     path('api/notifications/', views.notifications_api, name='notifications_api'),
+    path('api/notifications/read/', views.mark_notifications_read_api, name='mark_notifications_read_api'),
+    path('api/notifications/clear/', views.clear_notifications_api, name='clear_notifications_api'),
 
-    # Endpoints JSON: Toilet Tales (random, likes, guardados, borrado)
-    path('api/tales/random/', views.tales_random_api, name='tales_random_api'),
-    path('api/tales/<int:tale_id>/like/', views.toggle_tale_like_api, name='toggle_tale_like_api'),
-    path('api/tales/<int:tale_id>/save/', views.toggle_tale_save_api, name='toggle_tale_save_api'),
-    path('api/tales/<int:tale_id>/delete/', views.delete_tale_api, name='delete_tale_api'),
+    # Endpoints JSON: Historias corrientes (random, like = guardar, borrado)
+    path('api/historias/random/', views.tales_random_api, name='tales_random_api'),
+    path('api/historias/<int:tale_id>/like/', views.toggle_tale_like_api, name='toggle_tale_like_api'),
+    path('api/historias/<int:tale_id>/delete/', views.delete_tale_api, name='delete_tale_api'),
 ]

@@ -118,6 +118,11 @@ class Log(models.Model):
         PEE = 'pee', 'Pee'
         WASH = 'wash', 'Wash'
 
+    class ComboType(models.TextChoices):
+        NONE = '', 'Ninguno'
+        POOP_PEE = 'poop_pee', 'Poop + Pee'
+        PEE_WASH = 'pee_wash', 'Pee en la ducha'
+
     class Location(models.TextChoices):
         HOME = 'home', 'En casa'
         AWAY = 'away', 'Fuera de casa'
@@ -136,6 +141,13 @@ class Log(models.Model):
         default=False,
         db_index=True,
         help_text='Marca si este registro disparó un COMBO para reiniciar el cooldown',
+    )
+    combo_type = models.CharField(
+        max_length=20,
+        choices=ComboType.choices,
+        blank=True,
+        default='',
+        db_index=True,
     )
     location = models.CharField(
         max_length=10,
@@ -288,6 +300,7 @@ class TaleLike(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        ordering = ['-created_at']
         constraints = [
             models.UniqueConstraint(
                 fields=['user', 'tale'],
@@ -296,30 +309,37 @@ class TaleLike(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.user.username} ♥ Tale #{self.tale_id}'
+        return f'{self.user.username} ♥ Historia #{self.tale_id}'
 
 
-class SavedTale(models.Model):
+class Notification(models.Model):
+    class NotifType(models.TextChoices):
+        FRIEND_REQUEST = 'friend_request', 'Solicitud de amistad'
+        FRIEND_ACCEPTED = 'friend_accepted', 'Amistad aceptada'
+        TALE_LIKE = 'tale_like', 'Me gusta en historia'
+        ACHIEVEMENT = 'achievement', 'Logro desbloqueado'
+        COMBO = 'combo', 'Combo'
+        INFO = 'info', 'Aviso'
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='saved_tales',
+        related_name='notifications',
     )
-    tale = models.ForeignKey(
-        ToiletTale,
-        on_delete=models.CASCADE,
-        related_name='saves',
+    notif_type = models.CharField(
+        max_length=24,
+        choices=NotifType.choices,
+        default=NotifType.INFO,
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+    emoji = models.CharField(max_length=12, default='🔔')
+    title = models.CharField(max_length=120)
+    message = models.CharField(max_length=255, blank=True, default='')
+    url = models.CharField(max_length=255, blank=True, default='')
+    is_read = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ['-created_at']
-        constraints = [
-            models.UniqueConstraint(
-                fields=['user', 'tale'],
-                name='unique_saved_tale',
-            )
-        ]
 
     def __str__(self):
-        return f'{self.user.username} guardó Tale #{self.tale_id}'
+        return f'{self.user.username} · {self.title}'
