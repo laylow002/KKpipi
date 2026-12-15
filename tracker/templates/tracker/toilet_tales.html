@@ -3,30 +3,46 @@
 {% block title %}Historias corrientes · KKππ{% endblock %}
 
 {% block content %}
-<div id="talesRoot" data-csrf="{{ csrf_token }}">
+<section id="talesRoot"
+         data-fact-save-template="/api/facts/__ID__/save/">
+    <script id="randomFactsData" type="application/json">{{ facts_json|safe }}</script>
+    <script id="savedFactIdsData" type="application/json">{{ saved_fact_ids_json|safe }}</script>
 
-    <section class="tales-top-bar">
+    <div class="tales-top-bar">
         <div class="tales-head-left">
             <h1>Historias corrientes</h1>
         </div>
 
         <div class="tales-head-controls">
-            <div class="segmented-control" id="talesTabSwitch">
-                <button type="button" class="seg-btn {% if active_tab == 'explore' %}active{% endif %}" data-tales-tab="explore">
+            <div class="segmented-control" role="tablist" aria-label="Vistas de Historias corrientes">
+                <button type="button"
+                        class="seg-btn {% if active_tab == 'explore' %}active{% endif %}"
+                        data-tales-tab="explore">
                     Explorar
                 </button>
-                <button type="button" class="seg-btn {% if active_tab == 'liked' %}active{% endif %}" data-tales-tab="liked">
+                <button type="button"
+                        class="seg-btn {% if active_tab == 'liked' %}active{% endif %}"
+                        data-tales-tab="liked">
                     Me gusta (<span class="mono" id="likedTalesCount">{{ liked_tales|length }}</span>)
                 </button>
+                <button type="button"
+                        class="seg-btn {% if active_tab == 'facts' %}active{% endif %}"
+                        data-tales-tab="facts">
+                    Datos guardados (<span class="mono" id="savedFactsCount">{{ saved_facts|length }}</span>)
+                </button>
             </div>
-        </div>
-    </section>
 
-    <!-- Panel Explorar (random automático al entrar, 100% anónimo) -->
-    <section class="tales-panel {% if active_tab != 'explore' %}hidden{% endif %}" id="talesExplorePanel">
-        <div class="tales-grid" id="talesExploreGrid">
+            <a href="{% url 'toilet_tales' %}?tab=explore" class="btn-ghost btn-sm" title="Cargar otras historias aleatorias">
+                ↻ Mezclar
+            </a>
+        </div>
+    </div>
+
+    <!-- Pestaña Explorar: Grid de 3 columnas con la card de Datos Random arriba a la derecha -->
+    <div id="talesExplorePanel" class="{% if active_tab != 'explore' %}hidden{% endif %}">
+        <div class="tales-grid tales-grid-explore" id="talesExploreGrid">
             {% for tale in explore_tales %}
-            <article class="tale-card bento-card spotlight-card kinetic-card" data-tale-id="{{ tale.id }}">
+            <article class="tale-card bento-card" data-tale-id="{{ tale.id }}">
                 {% if tale.satisfaction_emoji or tale.location %}
                 <div class="tale-card-top tale-emoji-bar">
                     {% if tale.satisfaction_emoji %}
@@ -67,18 +83,85 @@
                 </div>
             </article>
             {% empty %}
-            <div class="bento-card tales-empty-card">
+            <div class="bento-card tales-empty-card tales-empty-explore">
                 <p class="empty-note">Todavía no hay Historias corrientes de otros usuarios.</p>
             </div>
             {% endfor %}
-        </div>
-    </section>
 
-    <!-- Panel Me gusta (tus historias favoritas, 100% anónimas) -->
-    <section class="tales-panel {% if active_tab != 'liked' %}hidden{% endif %}" id="talesLikedPanel">
+            <!-- Card de Datos Curiosos Random (siempre reordenada a arriba derecha en PC) -->
+            <article class="tale-card bento-card random-fact-card"
+                     id="randomFactCard"
+                     data-fact-card="true"
+                     tabindex="0"
+                     role="region"
+                     aria-label="Dato curioso random. Pulsa la tarjeta para pausar o reanudar.">
+                <div class="tale-card-top rf-head">
+                    <div class="rf-head-left">
+                        <span class="tale-emoji-icon" id="rfEmoji" aria-hidden="true">💡</span>
+                        <span class="rf-tag">Dato random</span>
+                    </div>
+                    <span class="rf-paused-pill hidden" id="rfPausedBadge" aria-live="polite">II Pausado</span>
+                </div>
+
+                <p class="tale-content rf-text" id="rfText">Cargando dato curioso...</p>
+
+                <div class="tale-card-foot tale-x-foot">
+                    <button type="button"
+                            class="tale-x-btn rf-save-btn"
+                            id="rfSaveBtn"
+                            aria-label="Guardar dato"
+                            title="Guardar dato">
+                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span id="rfSaveLabel">Guardar</span>
+                    </button>
+
+                    <button type="button"
+                            class="tale-x-btn tale-x-share"
+                            id="rfShareBtn"
+                            aria-label="Compartir dato como imagen"
+                            title="Compartir imagen del dato">
+                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+                            <polyline points="16 6 12 2 8 6"/>
+                            <line x1="12" y1="2" x2="12" y2="15"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Animación obligatoria de dedo pulsando + icono II / Play -->
+                <div class="rf-tap-overlay" id="rfTapOverlay" aria-hidden="true">
+                    <div class="rf-tap-ripple" id="rfTapRipple"></div>
+                    <div class="rf-tap-state" id="rfTapState">
+                        <svg class="rf-icon-pause" viewBox="0 0 24 24">
+                            <rect x="6" y="4" width="4.5" height="16" rx="1.5"/>
+                            <rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/>
+                        </svg>
+                        <svg class="rf-icon-play hidden" viewBox="0 0 24 24">
+                            <polygon points="7,4 20,12 7,20"/>
+                        </svg>
+                    </div>
+                    <div class="rf-tap-finger" id="rfTapFinger">
+                        <svg viewBox="0 0 64 64">
+                            <path d="M27 8 C27 5.2 29.2 3 32 3 C34.8 3 37 5.2 37 8 L37 26 L41 25 C43.5 24.4 46 26.2 46 28.8 L46 31 L49.5 30.2 C52 29.6 54.5 31.5 54.5 34.1 L54.5 43 C54.5 52.8 46.8 60 36.8 60 L29 60 C22.5 60 17.5 56 14.5 50.2 L9.5 40.5 C8.1 37.8 9.2 34.5 11.9 33.2 C14.5 31.9 17.6 32.8 19.2 35.2 L23 40.5 L23 30 C23 27.6 24.8 25.8 27 25.5 Z"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Barra inferior de 15 segundos bajando -->
+                <div class="rf-timer-track" aria-hidden="true">
+                    <div class="rf-timer-bar" id="rfTimerBar"></div>
+                </div>
+            </article>
+        </div>
+    </div>
+
+    <!-- Pestaña Me gusta (Historias corrientes guardadas con corazón) -->
+    <div id="talesLikedPanel" class="{% if active_tab != 'liked' %}hidden{% endif %}">
         <div class="tales-grid" id="talesLikedGrid">
             {% for tale in liked_tales %}
-            <article class="tale-card bento-card spotlight-card kinetic-card" data-tale-id="{{ tale.id }}">
+            <article class="tale-card bento-card" data-tale-id="{{ tale.id }}">
                 {% if tale.satisfaction_emoji or tale.location %}
                 <div class="tale-card-top tale-emoji-bar">
                     {% if tale.satisfaction_emoji %}
@@ -125,6 +208,53 @@
             </div>
             {% endfor %}
         </div>
-    </section>
-</div>
+    </div>
+
+    <!-- Pestaña Datos guardados -->
+    <div id="talesFactsPanel" class="{% if active_tab != 'facts' %}hidden{% endif %}">
+        <div class="tales-grid" id="talesFactsGrid">
+            {% for fact in saved_facts %}
+            <article class="tale-card bento-card saved-fact-card" data-fact-id="{{ fact.id }}">
+                <div class="tale-card-top rf-head">
+                    <div class="rf-head-left">
+                        <span class="tale-emoji-icon" aria-hidden="true">{{ fact.emoji }}</span>
+                        <span class="rf-tag">Dato random</span>
+                    </div>
+                </div>
+
+                <p class="tale-content">{{ fact.text }}</p>
+
+                <div class="tale-card-foot tale-x-foot">
+                    <button type="button"
+                            class="tale-x-btn rf-save-btn is-saved js-saved-fact-toggle"
+                            data-fact-id="{{ fact.id }}"
+                            data-save-url="{{ fact.save_url }}"
+                            aria-label="Quitar de guardados">
+                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span>Guardado</span>
+                    </button>
+
+                    <button type="button"
+                            class="tale-x-btn tale-x-share js-saved-fact-share"
+                            data-fact-id="{{ fact.id }}"
+                            aria-label="Compartir dato como imagen"
+                            title="Compartir imagen del dato">
+                        <svg class="tale-x-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+                            <polyline points="16 6 12 2 8 6"/>
+                            <line x1="12" y1="2" x2="12" y2="15"/>
+                        </svg>
+                    </button>
+                </div>
+            </article>
+            {% empty %}
+            <div class="bento-card tales-empty-card" id="savedFactsEmptyNote">
+                <p class="empty-note">Todavía no has guardado ningún Dato random.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
 {% endblock %}

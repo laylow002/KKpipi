@@ -5,8 +5,8 @@
 
 {% block content %}
 <section class="profile-layout">
-    <!-- Cabecera pública del perfil: Avatar + 3 rachas + Likes recibidos a la derecha -->
-    <article class="bento-card profile-public-hero spotlight-card kinetic-card">
+    <!-- Cabecera pública del perfil: Avatar circular + 3 rachas + Likes recibidos -->
+    <article class="bento-card profile-public-hero">
         <div class="profile-public-left">
             <div class="avatar-ring avatar-ring-lg">
                 {% if viewed_profile.avatar %}
@@ -30,10 +30,11 @@
                 <div class="streak-pill {% if metrics_poop.streak > 0 %}is-lit{% endif %}">
                     <span class="streak-emoji" aria-hidden="true">💩</span>
                     <div class="flame-badge" title="Poop Streak">
-                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
-                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
-                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
-                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
+                        <svg class="flame-svg" viewBox="0 0 100 118" aria-hidden="true">
+                            <path class="flame-outer" d="M47 4C47 4 38 22 25 38C12 54 8 68 12 85C16 102 32 114 50 114C72 114 88 99 90 77C92 60 83 45 77 37C78 49 71 57 63 58C68 38 61 18 47 4Z"/>
+                            <path class="flame-mid" d="M51 28C51 28 42 44 32 56C22 68 20 80 24 92C28 104 39 113 50 113C66 113 78 101 80 84C81 73 78 63 74 56C72 64 67 69 61 70C64 55 59 39 51 28Z"/>
+                            <path class="flame-inner" d="M52 54C52 54 44 66 43 77C40 74 39 69 39 65C33 73 31 84 35 95C38 105 45 113 51 113C61 113 69 103 69 91C69 78 61 64 52 54Z"/>
+                            <path class="flame-core" d="M52 80C52 80 41 92 41 101C41 108 45 113 51 113C57 113 61 108 61 101C61 92 52 80 52 80Z"/>
                         </svg>
                         <span class="flame-num mono">{{ metrics_poop.streak }}</span>
                     </div>
@@ -42,10 +43,11 @@
                 <div class="streak-pill {% if metrics_pee.streak > 0 %}is-lit{% endif %}">
                     <span class="streak-emoji" aria-hidden="true">💧</span>
                     <div class="flame-badge" title="Pee Streak">
-                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
-                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
-                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
-                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
+                        <svg class="flame-svg" viewBox="0 0 100 118" aria-hidden="true">
+                            <path class="flame-outer" d="M47 4C47 4 38 22 25 38C12 54 8 68 12 85C16 102 32 114 50 114C72 114 88 99 90 77C92 60 83 45 77 37C78 49 71 57 63 58C68 38 61 18 47 4Z"/>
+                            <path class="flame-mid" d="M51 28C51 28 42 44 32 56C22 68 20 80 24 92C28 104 39 113 50 113C66 113 78 101 80 84C81 73 78 63 74 56C72 64 67 69 61 70C64 55 59 39 51 28Z"/>
+                            <path class="flame-inner" d="M52 54C52 54 44 66 43 77C40 74 39 69 39 65C33 73 31 84 35 95C38 105 45 113 51 113C61 113 69 103 69 91C69 78 61 64 52 54Z"/>
+                            <path class="flame-core" d="M52 80C52 80 41 92 41 101C41 108 45 113 51 113C57 113 61 108 61 101C61 92 52 80 52 80Z"/>
                         </svg>
                         <span class="flame-num mono">{{ metrics_pee.streak }}</span>
                     </div>
@@ -54,10 +56,11 @@
                 <div class="streak-pill {% if metrics_wash.streak > 0 %}is-lit{% endif %}">
                     <span class="streak-emoji" aria-hidden="true">🚿</span>
                     <div class="flame-badge" title="Wash Streak">
-                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
-                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
-                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
-                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
+                        <svg class="flame-svg" viewBox="0 0 100 118" aria-hidden="true">
+                            <path class="flame-outer" d="M47 4C47 4 38 22 25 38C12 54 8 68 12 85C16 102 32 114 50 114C72 114 88 99 90 77C92 60 83 45 77 37C78 49 71 57 63 58C68 38 61 18 47 4Z"/>
+                            <path class="flame-mid" d="M51 28C51 28 42 44 32 56C22 68 20 80 24 92C28 104 39 113 50 113C66 113 78 101 80 84C81 73 78 63 74 56C72 64 67 69 61 70C64 55 59 39 51 28Z"/>
+                            <path class="flame-inner" d="M52 54C52 54 44 66 43 77C40 74 39 69 39 65C33 73 31 84 35 95C38 105 45 113 51 113C61 113 69 103 69 91C69 78 61 64 52 54Z"/>
+                            <path class="flame-core" d="M52 80C52 80 41 92 41 101C41 108 45 113 51 113C57 113 61 108 61 101C61 92 52 80 52 80Z"/>
                         </svg>
                         <span class="flame-num mono">{{ metrics_wash.streak }}</span>
                     </div>
@@ -76,7 +79,7 @@
 
     <!-- Estadísticas de Poop, Pee y Wash -->
     <section class="profile-stats-grid profile-stats-trio">
-        <article class="bento-card stat-showcase-card spotlight-card kinetic-card">
+        <article class="bento-card stat-showcase-card">
             <div class="stat-showcase-head">
                 <span class="stat-showcase-emoji">💩</span>
                 <h2>Poop</h2>
@@ -97,7 +100,7 @@
             </div>
         </article>
 
-        <article class="bento-card stat-showcase-card spotlight-card kinetic-card">
+        <article class="bento-card stat-showcase-card">
             <div class="stat-showcase-head">
                 <span class="stat-showcase-emoji">💧</span>
                 <h2>Pee</h2>
@@ -118,7 +121,7 @@
             </div>
         </article>
 
-        <article class="bento-card stat-showcase-card spotlight-card kinetic-card">
+        <article class="bento-card stat-showcase-card">
             <div class="stat-showcase-head">
                 <span class="stat-showcase-emoji">🚿</span>
                 <h2>Wash</h2>
@@ -141,7 +144,7 @@
     </section>
 
     <!-- Mayor logro conseguido de cada uno de los 6 apartados -->
-    <section class="bento-card top-achievements-card spotlight-card">
+    <section class="bento-card top-achievements-card">
         <div class="card-head">
             <h2>Mejores logros</h2>
         </div>
@@ -180,7 +183,7 @@
 
     <!-- Edición privada a ancho completo -->
     {% if is_own_profile %}
-    <article class="bento-card spotlight-card">
+    <article class="bento-card">
         <div class="card-head">
             <h2>Editar cuenta</h2>
         </div>

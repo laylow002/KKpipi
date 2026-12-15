@@ -9,6 +9,7 @@ urlpatterns = [
     # Historias corrientes (feed anónimo + enlace individual compartible)
     path('historias/', views.toilet_tales, name='toilet_tales'),
     path('historias/<int:tale_id>/', views.tale_detail, name='tale_detail'),
+    path('api/facts/<int:fact_id>/save/', views.toggle_fact_save_api, name='toggle_fact_save_api'),
 
     # Perfil propio y perfiles públicos de otros usuarios
     path('perfil/', views.perfil, name='perfil'),

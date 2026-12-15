@@ -6,12 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}KKππ{% endblock %}</title>
     <link rel="icon" type="image/jpeg" href="{% static 'tracker/img/logo.jpeg' %}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,800;1,9..144,600&family=JetBrains+Mono:wght@600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+    <link href="https://api.fontshare.com/v2/css?f[]=paquito@400,500,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'tracker/css/styles.css' %}">
+    <script>
+        try {
+            if (localStorage.getItem('kk_bg_theme') === 'light') {
+                document.documentElement.setAttribute('data-bg-theme', 'light');
+            }
+        } catch (_) {}
+    </script>
 </head>
 <body class="{% block body_class %}{% endblock %}"
+      data-logo-url="{% static 'tracker/img/logo.jpeg' %}"
       {% if request.user.is_authenticated %}
       data-notif-url="{% url 'notifications_api' %}"
       data-notif-read-url="{% url 'mark_notifications_read_api' %}"
@@ -19,12 +26,15 @@
       data-csrf="{{ csrf_token }}"
       {% endif %}>
 
-    <!-- Cursor personalizado KKππ (escritorio) -->
+    <!-- Papel tapiz continuo en bucle por todo el fondo (🌈 💩 🧻 💧 🚿) -->
+    <div class="wallpaper-bg" aria-hidden="true">
+        <div class="wallpaper-layer"></div>
+    </div>
+
+    <!-- Puntero reactivo: bolita opuesta al fondo + cinta arcoíris alrededor -->
     <div class="kk-cursor" id="kkCursor" aria-hidden="true">
+        <span class="kk-cursor-ring"></span>
         <span class="kk-cursor-dot"></span>
-        <span class="kk-cursor-badge">
-            <img src="{% static 'tracker/img/logo.jpeg' %}" alt="" class="kk-cursor-logo">
-        </span>
     </div>
 
     {% if request.user.is_authenticated %}
@@ -32,11 +42,13 @@
 
     <header class="topbar">
         <div class="topbar-inner">
-            <a href="{% url 'inicio' %}" class="brand magnetic-el">
+            <!-- Logo circular + nombre (sin redirección al pulsar) -->
+            <div class="brand" aria-label="KKππ">
                 <img src="{% static 'tracker/img/logo.jpeg' %}" alt="KKππ" class="brand-logo" onerror="this.style.display='none'">
                 <span class="brand-name">KK<span>ππ</span></span>
-            </a>
+            </div>
 
+            <!-- Barra central -->
             <nav class="nav-pills" aria-label="Navegación principal">
                 <a href="{% url 'toilet_tales' %}" class="nav-pill {% if request.resolver_match.url_name == 'toilet_tales' or request.resolver_match.url_name == 'tale_detail' %}active{% endif %}">
                     Historias corrientes
@@ -50,52 +62,62 @@
                         {{ pending_requests_count|default:0 }}
                     </span>
                 </a>
-            </nav>
-
-            <div class="topbar-actions">
-                <!-- Campana con desplegable limpio hacia abajo -->
-                <div class="notif-wrap" id="notifWrap">
-                    <button type="button"
-                            class="notif-bell-btn magnetic-el"
-                            id="notifBellBtn"
-                            aria-label="Notificaciones"
-                            aria-expanded="false"
-                            title="Notificaciones">
-                        <svg class="notif-bell-svg" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                        </svg>
-                        <span class="notif-bell-badge {% if not unread_notifications_count %}hidden{% endif %}" id="notifBellBadge">
-                            {{ unread_notifications_count|default:0 }}
-                        </span>
-                    </button>
-
-                    <div class="notif-popover hidden" id="notifPopover" role="dialog" aria-label="Historial de notificaciones">
-                        <div class="notif-popover-head">
-                            <strong>Notificaciones</strong>
-                            <button type="button" class="btn-ghost btn-xs" id="clearNotifsBtn">Limpiar</button>
-                        </div>
-                        <ul class="notif-history-list" id="notifHistoryList">
-                            <li class="empty-note">Sin notificaciones todavía.</li>
-                        </ul>
-                    </div>
-                </div>
-
                 <a href="{% url 'perfil' %}"
-                   class="topbar-profile-btn magnetic-el {% if request.resolver_match.url_name == 'perfil' or request.resolver_match.url_name == 'perfil_usuario' %}active{% endif %}"
-                   title="Mi perfil">
+                   class="nav-pill nav-pill-profile {% if request.resolver_match.url_name == 'perfil' or request.resolver_match.url_name == 'perfil_usuario' %}active{% endif %}"
+                   title="Mi perfil"
+                   aria-label="Mi perfil">
                     {% if profile and profile.avatar %}
-                        <img src="{{ profile.avatar.url }}" alt="{{ request.user.username }}" class="topbar-avatar">
+                        <img src="{{ profile.avatar.url }}" alt="Perfil" class="topbar-avatar">
                     {% elif request.user.profile.avatar %}
-                        <img src="{{ request.user.profile.avatar.url }}" alt="{{ request.user.username }}" class="topbar-avatar">
+                        <img src="{{ request.user.profile.avatar.url }}" alt="Perfil" class="topbar-avatar">
                     {% else %}
                         <span class="topbar-avatar topbar-avatar-fallback">{{ request.user.username|slice:":1"|upper }}</span>
                     {% endif %}
-                    <span class="topbar-username">{{ request.user.username }}</span>
                 </a>
+            </nav>
+
+            <!-- Arriba derecha: Modo Blanco/Negro + Notificaciones -->
+            <div class="topbar-actions" id="notifWrap">
+                <button type="button"
+                        class="theme-toggle-btn"
+                        id="bgThemeToggleBtn"
+                        aria-label="Cambiar modo claro u oscuro"
+                        title="Cambiar modo blanco / negro">
+                    <span class="theme-icon-sun" aria-hidden="true">☀️</span>
+                    <span class="theme-icon-moon" aria-hidden="true">🌙</span>
+                </button>
+
+                <button type="button"
+                        class="notif-bell-btn"
+                        id="notifBellBtn"
+                        aria-label="Notificaciones"
+                        aria-expanded="false"
+                        title="Notificaciones">
+                    <svg class="notif-bell-svg" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                    <span class="notif-bell-badge {% if not unread_notifications_count %}hidden{% endif %}" id="notifBellBadge">
+                        {{ unread_notifications_count|default:0 }}
+                    </span>
+                </button>
             </div>
         </div>
     </header>
+
+    <!-- Panel lateral de notificaciones full derecha -->
+    <aside class="notif-drawer hidden" id="notifPopover" role="dialog" aria-label="Historial de notificaciones">
+        <div class="notif-popover-head">
+            <strong>Notificaciones</strong>
+            <div class="notif-head-actions">
+                <button type="button" class="btn-ghost btn-xs" id="clearNotifsBtn">Limpiar</button>
+                <button type="button" class="kk-modal-close notif-close-btn" id="closeNotifDrawerBtn" aria-label="Cerrar notificaciones">×</button>
+            </div>
+        </div>
+        <ul class="notif-history-list" id="notifHistoryList">
+            <li class="empty-note">Sin notificaciones todavía.</li>
+        </ul>
+    </aside>
     {% endif %}
 
     {% if messages %}
@@ -111,6 +133,52 @@
     <main class="page-shell">
         {% block content %}{% endblock %}
     </main>
+
+    <!-- Footer fijo siempre visible en pantalla -->
+    <footer class="kk-footer" aria-label="Información y redes sociales">
+        <div class="kk-footer-inner">
+            <span class="kk-footer-credit">
+                Created by <strong>laylow002</strong>
+            </span>
+
+            <div class="kk-footer-socials">
+                <a href="https://www.instagram.com/laylow002/"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="footer-social-btn"
+                   aria-label="Instagram de laylow002"
+                   title="Instagram · @laylow002">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/>
+                        <circle cx="12" cy="12" r="4.3"/>
+                        <circle cx="17.6" cy="6.4" r="1.2" fill="currentColor" stroke="none"/>
+                    </svg>
+                </a>
+
+                <a href="https://x.com/laylow002"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="footer-social-btn"
+                   aria-label="X de laylow002"
+                   title="X · @laylow002">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="currentColor" stroke="none" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                </a>
+
+                <a href="https://github.com/laylow002"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="footer-social-btn"
+                   aria-label="GitHub de laylow002"
+                   title="GitHub · laylow002">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="currentColor" stroke="none" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>

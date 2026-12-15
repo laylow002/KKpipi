@@ -10,70 +10,71 @@
      data-next-tale-date="{{ next_tale_date }}">
     <script id="metricsData" type="application/json">{{ metrics_json|safe }}</script>
 
-    <!-- Fila superior: Izquierda 3 botones mantener 1,5s | Derecha 3 rachas con fuego -->
+    <!-- Fila superior: 3 botones + 3 cajas independientes de racha del mismo tamaño -->
     <section class="hero-top-grid">
         <div class="quick-log-bar quick-log-trio">
-            <button type="button" class="quick-log-btn quick-log-poop spotlight-card kinetic-card" data-hold-log="poop" aria-label="Mantén 1,5 segundos para registrar Poop">
+            <button type="button" class="quick-log-btn quick-log-poop" data-hold-log="poop" aria-label="Mantén 1,5 segundos para registrar Poop">
                 <span class="hold-fill" aria-hidden="true"></span>
                 <span class="hold-ring" aria-hidden="true"></span>
                 <span class="quick-log-emoji" aria-hidden="true">💩</span>
             </button>
 
-            <button type="button" class="quick-log-btn quick-log-pee spotlight-card kinetic-card" data-hold-log="pee" aria-label="Mantén 1,5 segundos para registrar Pee">
+            <button type="button" class="quick-log-btn quick-log-pee" data-hold-log="pee" aria-label="Mantén 1,5 segundos para registrar Pee">
                 <span class="hold-fill" aria-hidden="true"></span>
                 <span class="hold-ring" aria-hidden="true"></span>
                 <span class="quick-log-emoji" aria-hidden="true">💧</span>
             </button>
 
-            <button type="button" class="quick-log-btn quick-log-wash spotlight-card kinetic-card" data-hold-log="wash" aria-label="Mantén 1,5 segundos para registrar Wash">
+            <button type="button" class="quick-log-btn quick-log-wash" data-hold-log="wash" aria-label="Mantén 1,5 segundos para registrar Wash">
                 <span class="hold-fill" aria-hidden="true"></span>
                 <span class="hold-ring" aria-hidden="true"></span>
                 <span class="quick-log-emoji" aria-hidden="true">🚿</span>
             </button>
         </div>
 
-        <article class="bento-card streaks-card spotlight-card kinetic-card">
-            <div class="streak-pair streak-trio">
-                <div class="streak-pill {% if metrics_poop.streak > 0 %}is-lit{% endif %}" id="poopStreakPill">
-                    <span class="streak-emoji" aria-hidden="true">💩</span>
-                    <div class="flame-badge" title="Poop Streak">
-                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
-                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
-                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
-                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
-                        </svg>
-                        <span class="flame-num mono" id="poopStreakNum">{{ metrics_poop.streak }}</span>
-                    </div>
+        <div class="streaks-bar streak-trio">
+            <article class="bento-card streak-box {% if metrics_poop.streak > 0 %}is-lit{% endif %}" id="poopStreakPill" title="Poop Streak">
+                <span class="streak-emoji" aria-hidden="true">💩</span>
+                <div class="flame-badge">
+                    <svg class="flame-svg" viewBox="0 0 100 118" aria-hidden="true">
+                        <path class="flame-outer" d="M47 4C47 4 38 22 25 38C12 54 8 68 12 85C16 102 32 114 50 114C72 114 88 99 90 77C92 60 83 45 77 37C78 49 71 57 63 58C68 38 61 18 47 4Z"/>
+                        <path class="flame-mid" d="M51 28C51 28 42 44 32 56C22 68 20 80 24 92C28 104 39 113 50 113C66 113 78 101 80 84C81 73 78 63 74 56C72 64 67 69 61 70C64 55 59 39 51 28Z"/>
+                        <path class="flame-inner" d="M52 54C52 54 44 66 43 77C40 74 39 69 39 65C33 73 31 84 35 95C38 105 45 113 51 113C61 113 69 103 69 91C69 78 61 64 52 54Z"/>
+                        <path class="flame-core" d="M52 80C52 80 41 92 41 101C41 108 45 113 51 113C57 113 61 108 61 101C61 92 52 80 52 80Z"/>
+                    </svg>
+                    <span class="flame-num mono" id="poopStreakNum">{{ metrics_poop.streak }}</span>
                 </div>
+            </article>
 
-                <div class="streak-pill {% if metrics_pee.streak > 0 %}is-lit{% endif %}" id="peeStreakPill">
-                    <span class="streak-emoji" aria-hidden="true">💧</span>
-                    <div class="flame-badge" title="Pee Streak">
-                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
-                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
-                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
-                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
-                        </svg>
-                        <span class="flame-num mono" id="peeStreakNum">{{ metrics_pee.streak }}</span>
-                    </div>
+            <article class="bento-card streak-box {% if metrics_pee.streak > 0 %}is-lit{% endif %}" id="peeStreakPill" title="Pee Streak">
+                <span class="streak-emoji" aria-hidden="true">💧</span>
+                <div class="flame-badge">
+                    <svg class="flame-svg" viewBox="0 0 100 118" aria-hidden="true">
+                        <path class="flame-outer" d="M47 4C47 4 38 22 25 38C12 54 8 68 12 85C16 102 32 114 50 114C72 114 88 99 90 77C92 60 83 45 77 37C78 49 71 57 63 58C68 38 61 18 47 4Z"/>
+                        <path class="flame-mid" d="M51 28C51 28 42 44 32 56C22 68 20 80 24 92C28 104 39 113 50 113C66 113 78 101 80 84C81 73 78 63 74 56C72 64 67 69 61 70C64 55 59 39 51 28Z"/>
+                        <path class="flame-inner" d="M52 54C52 54 44 66 43 77C40 74 39 69 39 65C33 73 31 84 35 95C38 105 45 113 51 113C61 113 69 103 69 91C69 78 61 64 52 54Z"/>
+                        <path class="flame-core" d="M52 80C52 80 41 92 41 101C41 108 45 113 51 113C57 113 61 108 61 101C61 92 52 80 52 80Z"/>
+                    </svg>
+                    <span class="flame-num mono" id="peeStreakNum">{{ metrics_pee.streak }}</span>
                 </div>
+            </article>
 
-                <div class="streak-pill {% if metrics_wash.streak > 0 %}is-lit{% endif %}" id="washStreakPill">
-                    <span class="streak-emoji" aria-hidden="true">🚿</span>
-                    <div class="flame-badge" title="Wash Streak">
-                        <svg class="flame-svg" viewBox="0 0 64 76" aria-hidden="true">
-                            <path class="flame-outer" d="M33 2C33 2 14 20 14 42c0 16 10 30 18 32 10-2 20-15 20-32 0-12-7-22-11-28-1 7-4 11-8 12 2-9 0-24 0-24z"/>
-                            <path class="flame-mid" d="M32 18c0 0-12 13-12 28 0 11 6 20 12 23 6-3 13-12 13-23 0-9-5-16-8-21-1 5-3 7-5 8 1-6 0-15 0-15z"/>
-                            <path class="flame-core" d="M32 36c0 0-6 7-6 15 0 6 3 11 6 13 3-2 7-7 7-13 0-8-7-15-7-15z"/>
-                        </svg>
-                        <span class="flame-num mono" id="washStreakNum">{{ metrics_wash.streak }}</span>
-                    </div>
+            <article class="bento-card streak-box {% if metrics_wash.streak > 0 %}is-lit{% endif %}" id="washStreakPill" title="Wash Streak">
+                <span class="streak-emoji" aria-hidden="true">🚿</span>
+                <div class="flame-badge">
+                    <svg class="flame-svg" viewBox="0 0 100 118" aria-hidden="true">
+                        <path class="flame-outer" d="M47 4C47 4 38 22 25 38C12 54 8 68 12 85C16 102 32 114 50 114C72 114 88 99 90 77C92 60 83 45 77 37C78 49 71 57 63 58C68 38 61 18 47 4Z"/>
+                        <path class="flame-mid" d="M51 28C51 28 42 44 32 56C22 68 20 80 24 92C28 104 39 113 50 113C66 113 78 101 80 84C81 73 78 63 74 56C72 64 67 69 61 70C64 55 59 39 51 28Z"/>
+                        <path class="flame-inner" d="M52 54C52 54 44 66 43 77C40 74 39 69 39 65C33 73 31 84 35 95C38 105 45 113 51 113C61 113 69 103 69 91C69 78 61 64 52 54Z"/>
+                        <path class="flame-core" d="M52 80C52 80 41 92 41 101C41 108 45 113 51 113C57 113 61 108 61 101C61 92 52 80 52 80Z"/>
+                    </svg>
+                    <span class="flame-num mono" id="washStreakNum">{{ metrics_wash.streak }}</span>
                 </div>
-            </div>
-        </article>
+            </article>
+        </div>
     </section>
 
-    <!-- Desplegable post-Poop: Switch emojis Casa/Fuera + 5 emojis + Historia corriente -->
+    <!-- Desplegable post-Poop: Switch Casa/Fuera + 5 emojis + Historia corriente -->
     <section class="bento-card poop-rate-drawer hidden" id="poopRateDrawer" aria-live="polite">
         <div class="poop-rate-head">
             <div class="poop-rate-title">
@@ -127,7 +128,7 @@
         </div>
     </section>
 
-    <!-- Filtro de métricas (solo Poop, Pee y Wash con emojis) -->
+    <!-- Filtro de métricas -->
     <section class="section-bar">
         <h2>Métricas</h2>
 
@@ -140,27 +141,27 @@
 
     <!-- Bento Grid de métricas -->
     <section class="bento-metrics">
-        <article class="bento-card metric-card spotlight-card kinetic-card">
+        <article class="bento-card metric-card">
             <span class="metric-label">Hoy</span>
             <div class="metric-value mono" data-metric-key="today">{{ metrics_poop.today }}</div>
         </article>
 
-        <article class="bento-card metric-card spotlight-card kinetic-card">
+        <article class="bento-card metric-card">
             <span class="metric-label">Semana</span>
             <div class="metric-value mono" data-metric-key="week">{{ metrics_poop.week }}</div>
         </article>
 
-        <article class="bento-card metric-card spotlight-card kinetic-card">
+        <article class="bento-card metric-card">
             <span class="metric-label">Mes</span>
             <div class="metric-value mono" data-metric-key="month">{{ metrics_poop.month }}</div>
         </article>
 
-        <article class="bento-card metric-card spotlight-card kinetic-card">
+        <article class="bento-card metric-card">
             <span class="metric-label">Año</span>
             <div class="metric-value mono" data-metric-key="year">{{ metrics_poop.year }}</div>
         </article>
 
-        <article class="bento-card metric-card metric-card-featured spotlight-card kinetic-card">
+        <article class="bento-card metric-card metric-card-featured">
             <span class="metric-label" id="avgMetricLabel">Media diaria</span>
             <div class="metric-value mono accent-text" id="avgMetricValue" data-metric-key="daily_avg">{{ metrics_poop.daily_avg }}</div>
             <div class="metric-footer">
@@ -169,8 +170,8 @@
             </div>
         </article>
 
-        <!-- Gráfica 24 horas fija en escala de % (siempre Poop vs Pee) -->
-        <article class="bento-card hourly-card spotlight-card">
+        <!-- Gráfica 24 horas fija en escala de % (Poop vs Pee) -->
+        <article class="bento-card hourly-card">
             <div class="card-head hourly-head">
                 <h3>Horarios</h3>
                 <div class="hourly-readout mono" id="hourlyHoverLabel">24h</div>
@@ -189,8 +190,8 @@
             </div>
         </article>
 
-        <!-- Registros de hoy -->
-        <article class="bento-card recent-card spotlight-card">
+        <!-- Registros de hoy (mantener 1s en × para eliminar) -->
+        <article class="bento-card recent-card">
             <div class="card-head">
                 <h3>Hoy</h3>
             </div>
@@ -209,7 +210,7 @@
                         {% endif %}
                     </span>
                     <span class="mono recent-time">{{ log.created_at|date:"H:i" }}</span>
-                    <button type="button" class="delete-log-btn" data-delete-url="{% url 'delete_log_api' log.id %}" data-log-type="{{ log.log_type }}" title="Eliminar registro">×</button>
+                    <button type="button" class="delete-log-btn" data-delete-url="{% url 'delete_log_api' log.id %}" data-log-type="{{ log.log_type }}" title="Mantén 1s para eliminar"><span>×</span></button>
                 </li>
                 {% empty %}
                 <li class="empty-note" id="emptyRecentNote">Sin registros hoy.</li>
@@ -219,7 +220,7 @@
     </section>
 
     <!-- Sección de logros (6 pestañas x 20 logros = 120) -->
-    <section class="bento-card achievements-section spotlight-card">
+    <section class="bento-card achievements-section">
         <div class="achievements-head">
             <h2>Logros (<span class="mono" id="unlockedCounter">{{ unlocked_total }}</span> / <span class="mono">{{ achievements_total }}</span>)</h2>
 

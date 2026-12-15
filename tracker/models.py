@@ -343,3 +343,19 @@ class Notification(models.Model):
 
     def __str__(self):
         return f'{self.user.username} · {self.title}'
+
+class SavedFact(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='saved_facts',
+    )
+    fact_id = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'fact_id')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.user.username} · Fact #{self.fact_id}'

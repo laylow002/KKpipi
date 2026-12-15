@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth import (
@@ -30,6 +31,7 @@ from .models import (
     Group,
     Log,
     Notification,
+    SavedFact,
     TaleLike,
     ToiletTale,
     UserAchievement,
@@ -55,6 +57,50 @@ from .services import (
 User = get_user_model()
 
 VALID_LOG_TYPES = (Log.LogType.POOP, Log.LogType.PEE, Log.LogType.WASH)
+
+_RANDOM_FACTS_CACHE = None
+
+
+_RANDOM_FACTS_CACHE = None
+
+
+def _get_random_facts():
+    """Carga los datos curiosos del JSON local y solo cachea si hay datos."""
+    global _RANDOM_FACTS_CACHE
+    if _RANDOM_FACTS_CACHE:
+        return _RANDOM_FACTS_CACHE
+
+    app_dir = Path(__file__).resolve().parent
+    candidates = [
+        app_dir / 'data' / 'random_facts.json',
+        app_dir / 'random_facts.json',
+        app_dir.parent / 'data' / 'random_facts.json',
+    ]
+
+    for facts_path in candidates:
+        if not facts_path.is_file():
+            continue
+        try:
+            with facts_path.open('r', encoding='utf-8-sig') as f:
+                raw = json.load(f)
+            parsed = [
+                {
+                    'id': int(item['id']),
+                    'emoji': item.get('emoji', '💡'),
+                    'category': item.get('category', 'curioso'),
+                    'text': item['text'],
+                }
+                for item in raw
+                if 'id' in item and 'text' in item
+            ]
+            if parsed:
+                _RANDOM_FACTS_CACHE = parsed
+                return _RANDOM_FACTS_CACHE
+        except Exception as exc:
+            print(f'[KKππ] Error leyendo {facts_path}: {exc}')
+
+    print(f'[KKππ] No se encontró random_facts.json en: {[str(p) for p in candidates]}')
+    return []
 
 
 def _parse_date(date_str, min_date=None):
@@ -297,12 +343,12 @@ def perfil(request, username=None):
 
 @login_required
 def toilet_tales(request):
-    """Pestaña Historias corrientes: Explorar random (anónimo) y Me gusta (tus guardadas)."""
+    """Pestaña Historias corrientes: Explorar + card fija Datos Random, Me gusta y Datos guardados."""
     nav_ctx = _base_nav_context(request.user)
     active_tab = request.GET.get('tab', 'explore')
     if active_tab == 'saved':
         active_tab = 'liked'
-    if active_tab not in ('explore', 'liked'):
+    if active_tab not in ('explore', 'liked', 'facts'):
         active_tab = 'explore'
 
     random_qs = (
@@ -321,6 +367,22 @@ def toilet_tales(request):
         viewer=request.user,
     )
 
+    all_facts = _get_random_facts()
+    facts_by_id = {f['id']: f for f in all_facts}
+    saved_fact_ids = list(
+        SavedFact.objects.filter(user=request.user)
+        .order_by('-created_at')
+        .values_list('fact_id', flat=True)
+    )
+    saved_facts = [
+        {
+            **facts_by_id[fid],
+            'save_url': reverse('toggle_fact_save_api', args=[fid]),
+        }
+        for fid in saved_fact_ids
+        if fid in facts_by_id
+    ]
+
     return render(
         request,
         'tracker/toilet_tales.html',
@@ -329,8 +391,41 @@ def toilet_tales(request):
             'active_tab': active_tab,
             'explore_tales': explore_tales,
             'liked_tales': liked_tales,
+            'saved_facts': saved_facts,
+            'facts_json': json.dumps(all_facts, ensure_ascii=False),
+            'saved_fact_ids_json': json.dumps(saved_fact_ids),
         },
     )
+
+
+@login_required
+@require_POST
+def toggle_fact_save_api(request, fact_id):
+    """Guarda o quita de guardados un Dato Curioso Random del usuario."""
+    facts_by_id = {f['id']: f for f in _get_random_facts()}
+    fact = facts_by_id.get(fact_id)
+    if not fact:
+        return JsonResponse({'ok': False, 'error': 'Dato no encontrado.'}, status=404)
+
+    existing = SavedFact.objects.filter(user=request.user, fact_id=fact_id).first()
+    if existing:
+        existing.delete()
+        saved = False
+    else:
+        SavedFact.objects.create(user=request.user, fact_id=fact_id)
+        saved = True
+
+    saved_total = SavedFact.objects.filter(user=request.user).count()
+    return JsonResponse({
+        'ok': True,
+        'saved': saved,
+        'fact_id': fact_id,
+        'saved_total': saved_total,
+        'fact': {
+            **fact,
+            'save_url': reverse('toggle_fact_save_api', args=[fact_id]),
+        },
+    })
 
 
 def tale_detail(request, tale_id):
@@ -375,7 +470,6 @@ def toggle_tale_like_api(request, tale_id):
         TaleLike.objects.create(user=request.user, tale=tale)
         liked = True
 
-        # Notificación anónima al autor evitando spam si se pulsa varias veces seguidas
         share_url = reverse('tale_detail', args=[tale.id])
         recent_cutoff = timezone.now() - timedelta(minutes=5)
         already_notified = Notification.objects.filter(
@@ -390,7 +484,7 @@ def toggle_tale_like_api(request, tale_id):
                 notif_type=Notification.NotifType.TALE_LIKE,
                 emoji='❤️',
                 title='Nuevo Me gusta',
-                message='A alguien le ha gustado tu Historia corriente.',
+                message='',
                 url=share_url,
             )
 
@@ -486,8 +580,8 @@ def create_log_api(request):
             user=request.user,
             notif_type=Notification.NotifType.COMBO,
             emoji='🔥',
-            title='¡COMBO 💩 + 💧!',
-            message='Doble golpe en menos de 2 minutos.',
+            title='COMBO 💩 + 💧',
+            message='',
             url=reverse('inicio'),
         )
     elif combo_type == Log.ComboType.PEE_WASH:
@@ -495,8 +589,8 @@ def create_log_api(request):
             user=request.user,
             notif_type=Notification.NotifType.COMBO,
             emoji='🚿',
-            title='¡COMBO en la ducha! 💧 + 🚿',
-            message='Aprovechando el agua como un profesional.',
+            title='COMBO 💧 + 🚿',
+            message='',
             url=reverse('inicio'),
         )
 
@@ -505,8 +599,8 @@ def create_log_api(request):
             user=request.user,
             notif_type=Notification.NotifType.ACHIEVEMENT,
             emoji='🏆',
-            title='Logro desbloqueado',
-            message=ach.title,
+            title=ach.title,
+            message='',
             url=reverse('inicio'),
         )
 
@@ -795,7 +889,7 @@ def social_chart_api(request):
 
 @login_required
 def social_live_api(request):
-    """Auto-refresh completo de la pantalla Social + campana de notificaciones."""
+    """Auto-refresh completo de Baño Público + campana de notificaciones."""
     ctx_data = _build_social_chart_response(request)
     incoming_items = _serialize_incoming_requests(request.user)
 
@@ -888,8 +982,8 @@ def send_friend_request(request):
                 user=target,
                 notif_type=Notification.NotifType.FRIEND_ACCEPTED,
                 emoji='🎉',
-                title='Solicitud aceptada',
-                message=f'{request.user.username} ahora es tu amigo.',
+                title=f'{request.user.username} aceptó tu solicitud',
+                message='',
                 url=reverse('perfil_usuario', args=[request.user.username]),
             )
             messages.success(request, f'¡Ahora tú y {target.username} sois amigos!')
@@ -902,8 +996,8 @@ def send_friend_request(request):
         user=target,
         notif_type=Notification.NotifType.FRIEND_REQUEST,
         emoji='🤝',
-        title='Nueva solicitud de amistad',
-        message=f'{request.user.username} quiere añadirte como amigo.',
+        title=f'Solicitud de {request.user.username}',
+        message='',
         url=reverse('social'),
     )
     messages.success(request, f'Solicitud enviada a {target.username}.')
@@ -926,8 +1020,8 @@ def respond_friend_request(request, friendship_id, action):
             user=friendship.from_user,
             notif_type=Notification.NotifType.FRIEND_ACCEPTED,
             emoji='🎉',
-            title='Solicitud aceptada',
-            message=f'{request.user.username} ha aceptado tu solicitud.',
+            title=f'{request.user.username} aceptó tu solicitud',
+            message='',
             url=reverse('perfil_usuario', args=[request.user.username]),
         )
         messages.success(request, f'Solicitud de {friendship.from_user.username} aceptada.')
